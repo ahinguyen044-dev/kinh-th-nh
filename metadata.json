@@ -1,0 +1,6 @@
+{
+  "name": "Lời Hằng Sống — Trình Chiếu Kinh Thánh",
+  "description": "Ứng dụng trình chiếu giảng Kinh Thánh Tin Lành (Bản Truyền Thống 1926). Bấm vào bất kỳ địa chỉ Kinh Thánh nào để tự động chuyển sang màn chiếu câu gốc đầy đủ.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
