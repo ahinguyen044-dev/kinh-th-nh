@@ -921,7 +921,7 @@ export function SlideStyleToolbar({
                     <span
                       className={`absolute inset-x-0 bottom-0 px-1 py-0.5 text-[9px] font-semibold leading-none truncate ${
                         opt.isLight
-                          ? 'bg-[#F6F1E6]/85 text-[#1C1D20]'
+                          ? 'bg-[#F6F1E6]/85 text-[#0F172A]'
                           : 'bg-black/60 text-white'
                       }`}
                     >

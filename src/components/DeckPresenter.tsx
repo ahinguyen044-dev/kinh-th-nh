@@ -474,7 +474,7 @@ export function DeckPresenter({
         backgroundColor: safeBgColor,
         backgroundImage: !slideBgUrl ? safeGradient : undefined,
       }}
-      className={`fixed inset-0 z-50 flex flex-col justify-between select-none overflow-hidden ${
+      className={`fixed inset-0 z-50 flex flex-col justify-between overflow-hidden ${
         !hasCustomBackground ? backdrop.bgClass : ''
       }`}
     >
@@ -536,21 +536,21 @@ export function DeckPresenter({
 
       {/* Top minimal chrome */}
       <div
-        className={`relative z-20 flex items-center justify-between px-6 py-3.5 transition-opacity duration-300 ${
+        className={`relative z-20 flex items-center justify-between px-6 py-3.5 select-none transition-opacity duration-300 ${
           controlsVisible ? 'opacity-100' : 'opacity-0 pointer-events-none'
         }`}
       >
         <button
           type="button"
           onClick={onClose}
-          className="inline-flex items-center gap-2 px-3.5 py-2 text-xs sm:text-sm font-medium rounded-lg bg-black/45 text-[#F4F1EA] hover:bg-black/65 backdrop-blur-md cursor-pointer whitespace-nowrap"
+          className="inline-flex items-center gap-2 px-3.5 py-2 text-xs sm:text-sm font-medium rounded-lg bg-black/45 text-slate-50 hover:bg-black/65 backdrop-blur-md cursor-pointer whitespace-nowrap"
         >
           <ArrowLeft className="w-4 h-4" aria-hidden="true" />
           <span>Quay lại</span>
         </button>
 
         {isEditingText ? (
-          <div className="flex items-center gap-2.5 px-3.5 py-1.5 rounded-lg bg-[#D4AE58] text-[#0D1016] text-xs font-semibold shadow-lg">
+          <div className="flex items-center gap-2.5 px-3.5 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold shadow-lg">
             <span>Đang sửa chữ — bôi đen đoạn chữ để đổi màu, cỡ, font riêng</span>
             <button
               type="button"
@@ -558,7 +558,7 @@ export function DeckPresenter({
                 setIsEditingText(false);
                 resetSelection();
               }}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#0D1016] text-[#F4F1EA] hover:bg-[#1E2532] cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#0D1016] text-slate-50 hover:bg-[#1E2532] cursor-pointer whitespace-nowrap"
             >
               <Check className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Xong</span>
@@ -652,11 +652,12 @@ export function DeckPresenter({
             />
           ) : (
             <h1
+              data-copyable="true"
               onDoubleClick={() => {
                 setIsEditingText(true);
                 setControlsVisible(true);
               }}
-              title="Bấm đúp để sửa chữ trực tiếp"
+              title="Bôi đen để sao chép · Bấm đúp để sửa chữ trực tiếp"
               style={{
                 color: titleColor,
                 fontSize: activeStyle?.titleSizePx
@@ -668,7 +669,7 @@ export function DeckPresenter({
                 textTransform: activeStyle?.titleUppercase ? 'uppercase' : undefined,
                 lineHeight: Math.min(1.5, Math.max(1.05, lineHeight - 0.15)),
               }}
-              className={`tracking-tight text-balance cursor-text ${
+              className={`tracking-tight text-balance select-text cursor-text ${
                 !titleColor
                   ? isLight
                     ? 'text-[#18191D]'
@@ -765,12 +766,13 @@ export function DeckPresenter({
           ) : (
             activeSlide.body.length > 0 && (
               <div
+                data-copyable="true"
                 onDoubleClick={() => {
                   setIsEditingText(true);
                   setControlsVisible(true);
                 }}
-                title="Bấm đúp để sửa chữ trực tiếp"
-                className="space-y-4 w-full cursor-text"
+                title="Bôi đen để sao chép · Bấm đúp để sửa chữ trực tiếp"
+                className="space-y-4 w-full select-text cursor-text"
               >
                 {activeSlide.body.map((line, idx) => (
                   <p
@@ -916,7 +918,7 @@ export function DeckPresenter({
             title="Sửa chữ trực tiếp trên màn chiếu (T hoặc bấm đúp vào chữ)"
             className={`inline-flex items-center gap-1.5 px-2.5 py-2 text-xs font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
               isEditingText
-                ? 'bg-[#D4AE58] text-[#0D1016]'
+                ? 'bg-blue-600 text-white'
                 : 'hover:bg-white/12'
             }`}
           >
@@ -940,7 +942,7 @@ export function DeckPresenter({
             title="Chỉnh chữ, khung, nền và nội dung (E)"
             className={`inline-flex items-center gap-1.5 px-2.5 py-2 text-xs font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
               showStyleEditor
-                ? 'bg-[#D4AE58] text-[#0D1016]'
+                ? 'bg-blue-600 text-white'
                 : 'hover:bg-white/12'
             }`}
           >
@@ -958,7 +960,7 @@ export function DeckPresenter({
             aria-label="Ẩn/hiện ghi chú diễn giả"
             aria-pressed={showNotes}
             className={`p-2 rounded-lg transition-colors cursor-pointer ${
-              showNotes ? 'bg-[#D4AE58] text-[#0D1016]' : 'hover:bg-white/12'
+              showNotes ? 'bg-blue-600 text-white' : 'hover:bg-white/12'
             }`}
           >
             <StickyNote className="w-4 h-4" aria-hidden="true" />
@@ -969,7 +971,7 @@ export function DeckPresenter({
             aria-label="Bật màn đen"
             aria-pressed={blankMode === 'black'}
             className={`p-2 rounded-lg transition-colors cursor-pointer ${
-              blankMode === 'black' ? 'bg-[#D4AE58] text-[#0D1016]' : 'hover:bg-white/12'
+              blankMode === 'black' ? 'bg-blue-600 text-white' : 'hover:bg-white/12'
             }`}
           >
             <Moon className="w-4 h-4" aria-hidden="true" />
@@ -980,7 +982,7 @@ export function DeckPresenter({
             aria-label="Bật màn trắng"
             aria-pressed={blankMode === 'white'}
             className={`p-2 rounded-lg transition-colors cursor-pointer ${
-              blankMode === 'white' ? 'bg-[#D4AE58] text-[#0D1016]' : 'hover:bg-white/12'
+              blankMode === 'white' ? 'bg-blue-600 text-white' : 'hover:bg-white/12'
             }`}
           >
             <Sun className="w-4 h-4" aria-hidden="true" />

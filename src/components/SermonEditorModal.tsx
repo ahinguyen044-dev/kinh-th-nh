@@ -101,7 +101,7 @@ export function SermonEditorModal({
 
   return (
     <div
-      className="fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/55 backdrop-blur-xs animate-backdrop-fade"
+      className="fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/45 backdrop-blur-sm animate-backdrop-fade"
       role="presentation"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -111,12 +111,12 @@ export function SermonEditorModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="sermon-editor-title"
-        className="w-full max-w-2xl max-h-[90vh] flex flex-col bg-[#FDFCF9] dark:bg-[#141922] border border-[#DFDBD0] dark:border-[#242C3B] rounded-xl shadow-2xl overflow-hidden"
+        className="w-full max-w-2xl max-h-[90vh] flex flex-col bg-white/95 dark:bg-[#2C2C2E]/95 backdrop-blur-2xl border border-black/[0.09] dark:border-white/[0.12] rounded-[18px] shadow-2xl overflow-hidden"
       >
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[#E5E2D9] dark:border-[#242C3B]">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-black/[0.07] dark:border-white/[0.08]">
           <h2
             id="sermon-editor-title"
-            className="font-serif text-lg font-semibold text-[#1C1D20] dark:text-[#F4F1EA]"
+            className="font-serif text-lg font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]"
           >
             {initialSermon ? 'Chỉnh sửa bài giảng' : 'Tạo bài giảng mới'}
           </h2>
@@ -124,7 +124,7 @@ export function SermonEditorModal({
             type="button"
             onClick={onClose}
             aria-label="Đóng hộp thoại"
-            className="p-2 rounded-lg text-[#62666D] hover:text-[#1C1D20] hover:bg-[#ECEAE3] dark:text-[#98A0AE] dark:hover:text-[#F4F1EA] dark:hover:bg-[#1F2735] transition-colors cursor-pointer"
+            className="p-1.5 rounded-full text-[#6E6E73] hover:text-[#1D1D1F] hover:bg-black/[0.06] dark:text-[#A1A1A6] dark:hover:text-[#F5F5F7] dark:hover:bg-white/[0.10] transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -143,7 +143,7 @@ export function SermonEditorModal({
           <div>
             <label
               htmlFor="sermon-title"
-              className="block text-sm font-medium text-[#2F3238] dark:text-[#E2E6EC] mb-1.5"
+              className="block text-xs font-semibold text-[#6E6E73] dark:text-[#A1A1A6] mb-1.5"
             >
               Tiêu đề bài giảng
             </label>
@@ -153,7 +153,7 @@ export function SermonEditorModal({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Ví dụ: Sự Bình An Trong Đấng Christ"
-              className="w-full px-3.5 py-2.5 text-sm rounded-lg bg-white dark:bg-[#0D1016] border border-[#D8D4C9] dark:border-[#2B3445] text-[#1C1D20] dark:text-[#F4F1EA] placeholder:text-[#8E929B] focus:border-[#9A7422] dark:focus:border-[#D4AE58] outline-none"
+              className="w-full px-3.5 py-2.5 text-sm rounded-[10px] bg-black/[0.04] dark:bg-white/[0.07] border border-black/[0.08] dark:border-white/[0.10] text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#86868B] dark:placeholder:text-[#8E8E93] focus:border-[#007AFF] dark:focus:border-[#0A84FF] outline-none"
             />
           </div>
 
@@ -161,7 +161,7 @@ export function SermonEditorModal({
             <div>
               <label
                 htmlFor="sermon-speaker"
-                className="block text-sm font-medium text-[#2F3238] dark:text-[#E2E6EC] mb-1.5"
+                className="block text-xs font-semibold text-[#6E6E73] dark:text-[#A1A1A6] mb-1.5"
               >
                 Diễn giả
               </label>
@@ -171,14 +171,14 @@ export function SermonEditorModal({
                 value={speaker}
                 onChange={(e) => setSpeaker(e.target.value)}
                 placeholder="Mục sư..."
-                className="w-full px-3.5 py-2.5 text-sm rounded-lg bg-white dark:bg-[#0D1016] border border-[#D8D4C9] dark:border-[#2B3445] text-[#1C1D20] dark:text-[#F4F1EA] placeholder:text-[#8E929B] outline-none"
+                className="w-full px-3.5 py-2.5 text-sm rounded-[10px] bg-black/[0.04] dark:bg-white/[0.07] border border-black/[0.08] dark:border-white/[0.10] text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#86868B] dark:placeholder:text-[#8E8E93] focus:border-[#007AFF] dark:focus:border-[#0A84FF] outline-none"
               />
             </div>
 
             <div>
               <label
                 htmlFor="sermon-main-ref"
-                className="block text-sm font-medium text-[#2F3238] dark:text-[#E2E6EC] mb-1.5"
+                className="block text-xs font-semibold text-[#6E6E73] dark:text-[#A1A1A6] mb-1.5"
               >
                 Kinh Thánh nền tảng
               </label>
@@ -188,7 +188,7 @@ export function SermonEditorModal({
                 value={mainReference}
                 onChange={(e) => setMainReference(e.target.value)}
                 placeholder="Ví dụ: Giăng 3:16"
-                className="w-full px-3.5 py-2.5 text-sm rounded-lg bg-white dark:bg-[#0D1016] border border-[#D8D4C9] dark:border-[#2B3445] text-[#1C1D20] dark:text-[#F4F1EA] placeholder:text-[#8E929B] outline-none"
+                className="w-full px-3.5 py-2.5 text-sm rounded-[10px] bg-black/[0.04] dark:bg-white/[0.07] border border-black/[0.08] dark:border-white/[0.10] text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#86868B] dark:placeholder:text-[#8E8E93] focus:border-[#007AFF] dark:focus:border-[#0A84FF] outline-none"
               />
             </div>
           </div>
@@ -197,7 +197,7 @@ export function SermonEditorModal({
             <div>
               <label
                 htmlFor="sermon-date"
-                className="block text-sm font-medium text-[#2F3238] dark:text-[#E2E6EC] mb-1.5"
+                className="block text-xs font-semibold text-[#6E6E73] dark:text-[#A1A1A6] mb-1.5"
               >
                 Ngày giảng
               </label>
@@ -207,13 +207,13 @@ export function SermonEditorModal({
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
                 placeholder="Chúa Nhật, 27/12/2026"
-                className="w-full px-3.5 py-2.5 text-sm rounded-lg bg-white dark:bg-[#0D1016] border border-[#D8D4C9] dark:border-[#2B3445] text-[#1C1D20] dark:text-[#F4F1EA] placeholder:text-[#8E929B] outline-none"
+                className="w-full px-3.5 py-2.5 text-sm rounded-[10px] bg-black/[0.04] dark:bg-white/[0.07] border border-black/[0.08] dark:border-white/[0.10] text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#86868B] dark:placeholder:text-[#8E8E93] focus:border-[#007AFF] dark:focus:border-[#0A84FF] outline-none"
               />
             </div>
             <div>
               <label
                 htmlFor="sermon-summary"
-                className="block text-sm font-medium text-[#2F3238] dark:text-[#E2E6EC] mb-1.5"
+                className="block text-xs font-semibold text-[#6E6E73] dark:text-[#A1A1A6] mb-1.5"
               >
                 Tóm tắt ngắn
               </label>
@@ -223,7 +223,7 @@ export function SermonEditorModal({
                 value={summary}
                 onChange={(e) => setSummary(e.target.value)}
                 placeholder="Mục đích hoặc ý chính..."
-                className="w-full px-3.5 py-2.5 text-sm rounded-lg bg-white dark:bg-[#0D1016] border border-[#D8D4C9] dark:border-[#2B3445] text-[#1C1D20] dark:text-[#F4F1EA] placeholder:text-[#8E929B] outline-none"
+                className="w-full px-3.5 py-2.5 text-sm rounded-[10px] bg-black/[0.04] dark:bg-white/[0.07] border border-black/[0.08] dark:border-white/[0.10] text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#86868B] dark:placeholder:text-[#8E8E93] focus:border-[#007AFF] dark:focus:border-[#0A84FF] outline-none"
               />
             </div>
           </div>
@@ -231,7 +231,7 @@ export function SermonEditorModal({
           <div>
             <label
               htmlFor="sermon-content"
-              className="block text-sm font-medium text-[#2F3238] dark:text-[#E2E6EC] mb-1.5"
+              className="block text-xs font-semibold text-[#6E6E73] dark:text-[#A1A1A6] mb-1.5"
             >
               Nội dung bài giảng (tự động nhận diện mọi địa chỉ Kinh Thánh)
             </label>
@@ -241,14 +241,14 @@ export function SermonEditorModal({
               value={content}
               onChange={(e) => setContent(e.target.value)}
               placeholder={`Ví dụ:\nI. Sự tìm kiếm trước hết\nHãy đọc Ma-thi-ơ 6:33 và Thi-thiên 119:105 để thấy sự hướng dẫn của Chúa.`}
-              className="w-full px-3.5 py-3 text-sm leading-relaxed rounded-lg bg-white dark:bg-[#0D1016] border border-[#D8D4C9] dark:border-[#2B3445] text-[#1C1D20] dark:text-[#F4F1EA] placeholder:text-[#8E929B] outline-none resize-y"
+              className="w-full px-3.5 py-3 text-sm leading-relaxed rounded-[10px] bg-black/[0.04] dark:bg-white/[0.07] border border-black/[0.08] dark:border-white/[0.10] text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#86868B] dark:placeholder:text-[#8E8E93] focus:border-[#007AFF] dark:focus:border-[#0A84FF] outline-none resize-y"
             />
           </div>
 
-          <div className="text-xs text-[#62666D] dark:text-[#98A0AE] pt-1">
+          <div className="text-xs text-[#6E6E73] dark:text-[#A1A1A6] pt-1">
             {detectedRefs.length > 0 ? (
               <p className="leading-relaxed">
-                <span className="font-medium text-[#8C6719] dark:text-[#DFBE6F] tabular-nums">
+                <span className="font-medium text-[#007AFF] dark:text-[#0A84FF] tabular-nums">
                   Nhận diện {detectedRefs.length} địa chỉ:
                 </span>{' '}
                 {detectedRefs.map((r) => r.canonicalLabel).join(' · ')}
@@ -262,17 +262,17 @@ export function SermonEditorModal({
             )}
           </div>
 
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#E5E2D9] dark:border-[#242C3B]">
+          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-black/[0.07] dark:border-white/[0.08]">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-sm font-medium rounded-lg text-[#4A4E57] hover:bg-[#ECEAE3] dark:text-[#B8C0CC] dark:hover:bg-[#1F2735] transition-colors cursor-pointer"
+              className="px-4 py-2 text-sm font-medium rounded-[9px] text-[#6E6E73] hover:bg-black/[0.05] dark:text-[#A1A1A6] dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
             >
               Hủy
             </button>
             <button
               type="submit"
-              className="px-5 py-2 text-sm font-medium rounded-lg bg-[#1C1D20] text-[#F7F6F2] hover:bg-[#31333A] dark:bg-[#D4AE58] dark:text-[#0D1016] dark:hover:bg-[#E0BE70] transition-colors cursor-pointer"
+              className="px-5 py-2 text-sm font-medium rounded-[9px] bg-[#007AFF] text-white hover:bg-[#0066D6] dark:bg-[#0A84FF] dark:hover:bg-[#409CFF] transition-colors cursor-pointer"
             >
               Lưu bài giảng
             </button>

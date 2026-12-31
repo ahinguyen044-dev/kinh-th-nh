@@ -95,8 +95,17 @@ export interface SermonSlide {
   style?: SlideStyle;
 }
 
+export interface SermonFolder {
+  id: string;
+  name: string;
+  color?: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
 export interface Sermon {
   id: string;
+  folderId?: string;
   title: string;
   speaker: string;
   date: string;
@@ -144,15 +153,38 @@ export interface BackdropOption {
   defaultScrim: number; // 0 - 85
 }
 
+export interface IdleScreenConfig {
+  title: string;
+  subtitle: string;
+  verse?: string;
+  verseRef?: string;
+  backdropId?: BackdropId;
+  backgroundColor?: string;
+  scrimOpacity?: number; // 0 - 85 (%)
+  titleFont: 'serif' | 'sans';
+  titleSizeScale: number; // 0.6 - 1.8
+  titleColor?: string;
+  subtitleColor?: string;
+  textAlign: 'center' | 'left' | 'right';
+  syncBrandTitle: boolean;
+  showSubtitle: boolean;
+}
+
 export interface ProjectionSettings {
   backdropId: BackdropId;
   scrimOpacity: number; // 0 - 85
   fontFamily: 'serif' | 'sans';
   fontScale: number; // 0.5 - 3.0 (50% - 300%)
-  textAlign: 'center' | 'left';
+  textAlign: 'left' | 'center' | 'right';
   versesPerSlide: 1 | 2 | 3 | 0; // 0 = show all verses in one slide
   showVerseNumbers: boolean;
   showTranslationCredit: boolean;
+  bibleTextColor?: string;
+  bibleRefColor?: string;
+  bibleRefScale?: number; // 0.6 - 1.8 multiplier for Bible reference title
+  bibleContentWidth?: SlideContentWidth;
+  biblePaddingX?: number; // 0 - 12 (% viewport width)
+  idleScreen?: IdleScreenConfig;
 }
 
 export type HymnLanguage = 'vi' | 'ede';
@@ -178,5 +210,15 @@ export interface Hymn {
   updatedAt: number;
 }
 
-export type NavTab = 'sermons' | 'bible' | 'hymns' | 'queue' | 'theme';
-export type WorkspaceTheme = 'light' | 'dark';
+export type NavTab = 'folders' | 'sermons' | 'bible' | 'hymns' | 'queue' | 'theme';
+export type WorkspaceTheme =
+  | 'light'
+  | 'dark'
+  | 'liquid'
+  | 'liquid-dark'
+  | 'liquid-sunset'
+  | 'liquid-aurora'
+  | 'warm'
+  | 'midnight'
+  | 'ocean'
+  | 'sage';

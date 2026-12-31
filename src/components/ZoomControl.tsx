@@ -60,8 +60,8 @@ export function ZoomControl({ scale, onChange }: ZoomControlProps) {
         title="Chọn nhanh mức phóng to (50% – 300%)"
         className={`min-w-[50px] px-1.5 py-1.5 text-xs font-mono tabular-nums text-center rounded-lg transition-colors cursor-pointer ${
           open
-            ? 'bg-[#D4AE58]/25 text-[#E3C170]'
-            : 'text-[#D7DCE4] hover:bg-white/12'
+            ? 'bg-[#0A84FF]/25 text-[#64D2FF]'
+            : 'text-[#D1D1D6] hover:bg-white/12'
         }`}
       >
         {percent}%
@@ -83,14 +83,14 @@ export function ZoomControl({ scale, onChange }: ZoomControlProps) {
           role="group"
           aria-label="Chọn mức phóng to từ 50% đến 300%"
           onClick={(e) => e.stopPropagation()}
-          className="absolute bottom-full left-1/2 -translate-x-1/2 mb-3 z-50 w-72 rounded-xl bg-[#11151C] border border-white/20 shadow-2xl p-3.5 text-[#F4F1EA] space-y-3"
+          className="absolute bottom-full left-1/2 -translate-x-1/2 mb-3 z-50 w-72 rounded-[14px] bg-[#1D1D1F]/92 backdrop-blur-2xl border border-white/[0.14] shadow-2xl p-3.5 text-[#F5F5F7] space-y-3"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-[#D7DCE4]">
+            <span className="text-xs font-medium text-[#D1D1D6]">
               Phóng to màn chiếu
             </span>
             <div className="flex items-center gap-1.5">
-              <span className="font-mono text-xs tabular-nums font-semibold text-[#E3C170]">
+              <span className="font-mono text-xs tabular-nums font-semibold text-[#64D2FF]">
                 {percent}%
               </span>
               {percent !== 100 && (
@@ -99,7 +99,7 @@ export function ZoomControl({ scale, onChange }: ZoomControlProps) {
                   onClick={() => onChange(1)}
                   aria-label="Đặt lại 100%"
                   title="Đặt lại 100% (phím 0)"
-                  className="p-1 rounded hover:bg-white/12 text-[#98A0AE] hover:text-white cursor-pointer"
+                  className="p-1 rounded hover:bg-white/12 text-[#A1A1A6] hover:text-white cursor-pointer"
                 >
                   <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
@@ -115,7 +115,7 @@ export function ZoomControl({ scale, onChange }: ZoomControlProps) {
             step={0.05}
             value={clampFontScale(scale)}
             onChange={(e) => onChange(clampFontScale(Number.parseFloat(e.target.value)))}
-            className="w-full h-1.5 cursor-pointer accent-[#D4AE58]"
+            className="w-full h-1.5 cursor-pointer accent-[#0A84FF]"
           />
 
           <div className="grid grid-cols-4 gap-1.5">
@@ -130,10 +130,10 @@ export function ZoomControl({ scale, onChange }: ZoomControlProps) {
                     onChange(targetScale);
                     setOpen(false);
                   }}
-                  className={`py-1.5 text-xs font-mono tabular-nums whitespace-nowrap rounded-md border transition-colors cursor-pointer ${
+                  className={`py-1.5 text-xs font-mono tabular-nums whitespace-nowrap rounded-[8px] border transition-colors cursor-pointer ${
                     active
-                      ? 'bg-[#D4AE58] border-[#D4AE58] text-[#0D1016] font-semibold'
-                      : 'bg-white/8 border-white/12 text-[#D7DCE4] hover:bg-white/16'
+                      ? 'bg-[#0A84FF] border-[#0A84FF] text-white font-semibold'
+                      : 'bg-white/[0.08] border-white/[0.12] text-[#D1D1D6] hover:bg-white/[0.16]'
                   }`}
                 >
                   {preset}%

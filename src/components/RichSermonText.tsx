@@ -35,11 +35,11 @@ export function RichSermonText({
           const rest = lines.slice(1).join('\n').trim();
           return (
             <section key={blockIdx} className="pt-2 space-y-2.5">
-              <h3 className="font-serif text-lg md:text-[19px] font-semibold text-[#1C1D20] dark:text-[#F4F1EA] leading-snug">
+              <h3 className="font-serif text-lg md:text-[19px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] leading-snug">
                 {renderInlineSegments(cleanHeading, translation, onProjectReference, activeLabel)}
               </h3>
               {rest && (
-                <p className="text-[16px] leading-[1.82] text-[#2F3238] dark:text-[#D7DCE4] whitespace-pre-line">
+                <p className="text-[16px] leading-[1.82] text-[#3A3A3C] dark:text-[#D1D1D6] whitespace-pre-line">
                   {renderInlineSegments(rest, translation, onProjectReference, activeLabel)}
                 </p>
               )}
@@ -50,7 +50,7 @@ export function RichSermonText({
         return (
           <p
             key={blockIdx}
-            className="text-[16px] leading-[1.82] text-[#2F3238] dark:text-[#D7DCE4] whitespace-pre-line"
+            className="text-[16px] leading-[1.82] text-[#3A3A3C] dark:text-[#D1D1D6] whitespace-pre-line"
           >
             {renderInlineSegments(trimmed, translation, onProjectReference, activeLabel)}
           </p>
@@ -125,8 +125,8 @@ function renderInlineSegments(
           linkColor
             ? 'hover:opacity-85'
             : isActive
-              ? 'text-[#7C5B12] bg-[#9A7422]/15 decoration-[#9A7422] dark:text-[#F0D38A] dark:bg-[#D4AE58]/20 dark:decoration-[#D4AE58]'
-              : 'text-[#8C6719] decoration-[#9A7422]/55 hover:bg-[#9A7422]/12 hover:decoration-[#9A7422] dark:text-[#DFBE6F] dark:decoration-[#D4AE58]/55 dark:hover:bg-[#D4AE58]/16 dark:hover:decoration-[#D4AE58]'
+              ? 'text-[#0066D6] bg-[#007AFF]/[0.14] decoration-[#007AFF] dark:text-[#64D2FF] dark:bg-[#0A84FF]/[0.22] dark:decoration-[#0A84FF]'
+              : 'text-[#007AFF] decoration-[#007AFF]/50 hover:bg-[#007AFF]/[0.10] hover:decoration-[#007AFF] dark:text-[#0A84FF] dark:decoration-[#0A84FF]/55 dark:hover:bg-[#0A84FF]/[0.18] dark:hover:decoration-[#0A84FF]'
         }`}
       >
         {seg.value}

@@ -119,18 +119,18 @@ export function HymnEditorModal({
       role="dialog"
       aria-modal="true"
       aria-label={initialHymn ? 'Chỉnh sửa bài Thánh ca' : 'Thêm bài Thánh ca mới'}
-      className="fixed inset-0 z-[90] flex items-center justify-center bg-black/55 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-[90] flex items-center justify-center bg-black/45 backdrop-blur-sm p-4"
     >
-      <div className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl bg-[#FCFBF8] dark:bg-[#141821] border border-[#E5E2D9] dark:border-[#242B38] shadow-2xl overflow-hidden">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[#E5E2D9] dark:border-[#242B38]">
-          <h2 className="font-serif text-xl font-semibold text-[#1C1D20] dark:text-[#F4F1EA]">
+      <div className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-[18px] bg-white/95 dark:bg-[#2C2C2E]/95 backdrop-blur-2xl border border-black/[0.09] dark:border-white/[0.12] shadow-2xl overflow-hidden">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-black/[0.07] dark:border-white/[0.08]">
+          <h2 className="font-serif text-xl font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
             {initialHymn ? 'Chỉnh sửa bài Thánh ca' : 'Thêm bài Thánh ca mới'}
           </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Đóng"
-            className="p-1.5 rounded-lg text-[#62666D] hover:bg-[#ECEAE3] dark:hover:bg-[#1F2633] cursor-pointer"
+            className="p-1.5 rounded-full text-[#6E6E73] hover:bg-black/[0.06] dark:text-[#A1A1A6] dark:hover:bg-white/[0.10] cursor-pointer"
           >
             <X className="w-5 h-5" aria-hidden="true" />
           </button>
@@ -145,7 +145,7 @@ export function HymnEditorModal({
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
             <div>
-              <label className="block text-xs font-medium text-[#62666D] dark:text-[#98A0AE] mb-1">
+              <label className="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1">
                 Số bài (VD: TC 43)
               </label>
               <input
@@ -153,12 +153,12 @@ export function HymnEditorModal({
                 value={number}
                 onChange={(e) => setNumber(e.target.value)}
                 placeholder="TC / KMK..."
-                className="w-full px-3 py-2 text-sm rounded-lg bg-white dark:bg-[#0D1016] border border-[#DDD9CE] dark:border-[#2A3242] outline-none focus:border-[#9A7422] dark:focus:border-[#D4AE58]"
+                className="w-full px-3 py-2 text-sm rounded-[10px] bg-black/[0.04] dark:bg-white/[0.07] border border-black/[0.08] dark:border-white/[0.10] text-[#1D1D1F] dark:text-[#F5F5F7] outline-none focus:border-[#007AFF] dark:focus:border-[#0A84FF]"
               />
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block text-xs font-medium text-[#62666D] dark:text-[#98A0AE] mb-1">
+              <label className="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1">
                 Tên bài hát *
               </label>
               <input
@@ -166,20 +166,20 @@ export function HymnEditorModal({
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="VD: Thành Tín Chúa Rất Lớn Thay"
-                className="w-full px-3 py-2 text-sm rounded-lg bg-white dark:bg-[#0D1016] border border-[#DDD9CE] dark:border-[#2A3242] outline-none focus:border-[#9A7422] dark:focus:border-[#D4AE58]"
+                className="w-full px-3 py-2 text-sm rounded-[10px] bg-black/[0.04] dark:bg-white/[0.07] border border-black/[0.08] dark:border-white/[0.10] text-[#1D1D1F] dark:text-[#F5F5F7] outline-none focus:border-[#007AFF] dark:focus:border-[#0A84FF]"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
             <div>
-              <label className="block text-xs font-medium text-[#62666D] dark:text-[#98A0AE] mb-1">
+              <label className="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1">
                 Ngôn ngữ
               </label>
               <select
                 value={language}
                 onChange={(e) => setLanguage(e.target.value as HymnLanguage)}
-                className="w-full px-3 py-2 text-sm rounded-lg bg-white dark:bg-[#0D1016] border border-[#DDD9CE] dark:border-[#2A3242] outline-none focus:border-[#9A7422] dark:focus:border-[#D4AE58]"
+                className="w-full px-3 py-2 text-sm rounded-[10px] bg-black/[0.04] dark:bg-white/[0.07] border border-black/[0.08] dark:border-white/[0.10] text-[#1D1D1F] dark:text-[#F5F5F7] outline-none focus:border-[#007AFF] dark:focus:border-[#0A84FF]"
               >
                 <option value="vi">Tiếng Việt</option>
                 <option value="ede">Tiếng Ê-đê</option>
@@ -187,13 +187,13 @@ export function HymnEditorModal({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-[#62666D] dark:text-[#98A0AE] mb-1">
+              <label className="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1">
                 Đề tài
               </label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value as HymnCategory)}
-                className="w-full px-3 py-2 text-sm rounded-lg bg-white dark:bg-[#0D1016] border border-[#DDD9CE] dark:border-[#2A3242] outline-none focus:border-[#9A7422] dark:focus:border-[#D4AE58]"
+                className="w-full px-3 py-2 text-sm rounded-[10px] bg-black/[0.04] dark:bg-white/[0.07] border border-black/[0.08] dark:border-white/[0.10] text-[#1D1D1F] dark:text-[#F5F5F7] outline-none focus:border-[#007AFF] dark:focus:border-[#0A84FF]"
               >
                 {CATEGORIES.map((cat) => (
                   <option key={cat} value={cat}>
@@ -204,13 +204,13 @@ export function HymnEditorModal({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-[#62666D] dark:text-[#98A0AE] mb-1">
+              <label className="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1">
                 Hình nền chiếu mặc định
               </label>
               <select
                 value={backdropId}
                 onChange={(e) => setBackdropId(e.target.value as BackdropId)}
-                className="w-full px-3 py-2 text-sm rounded-lg bg-white dark:bg-[#0D1016] border border-[#DDD9CE] dark:border-[#2A3242] outline-none focus:border-[#9A7422] dark:focus:border-[#D4AE58]"
+                className="w-full px-3 py-2 text-sm rounded-[10px] bg-black/[0.04] dark:bg-white/[0.07] border border-black/[0.08] dark:border-white/[0.10] text-[#1D1D1F] dark:text-[#F5F5F7] outline-none focus:border-[#007AFF] dark:focus:border-[#0A84FF]"
               >
                 {BACKDROP_OPTIONS.map((opt) => (
                   <option key={opt.id} value={opt.id}>
@@ -223,7 +223,7 @@ export function HymnEditorModal({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
-              <label className="block text-xs font-medium text-[#62666D] dark:text-[#98A0AE] mb-1">
+              <label className="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1">
                 Phụ đề / Nghĩa tiếng Việt
               </label>
               <input
@@ -231,12 +231,12 @@ export function HymnEditorModal({
                 value={subtitle}
                 onChange={(e) => setSubtitle(e.target.value)}
                 placeholder="VD: Great Is Thy Faithfulness"
-                className="w-full px-3 py-2 text-sm rounded-lg bg-white dark:bg-[#0D1016] border border-[#DDD9CE] dark:border-[#2A3242] outline-none focus:border-[#9A7422] dark:focus:border-[#D4AE58]"
+                className="w-full px-3 py-2 text-sm rounded-[10px] bg-black/[0.04] dark:bg-white/[0.07] border border-black/[0.08] dark:border-white/[0.10] text-[#1D1D1F] dark:text-[#F5F5F7] outline-none focus:border-[#007AFF] dark:focus:border-[#0A84FF]"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-[#62666D] dark:text-[#98A0AE] mb-1">
+              <label className="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1">
                 Tác giả / Câu Kinh Thánh liên kết
               </label>
               <div className="grid grid-cols-2 gap-2">
@@ -245,28 +245,28 @@ export function HymnEditorModal({
                   value={author}
                   onChange={(e) => setAuthor(e.target.value)}
                   placeholder="Tác giả"
-                  className="w-full px-3 py-2 text-sm rounded-lg bg-white dark:bg-[#0D1016] border border-[#DDD9CE] dark:border-[#2A3242] outline-none focus:border-[#9A7422] dark:focus:border-[#D4AE58]"
+                  className="w-full px-3 py-2 text-sm rounded-[10px] bg-black/[0.04] dark:bg-white/[0.07] border border-black/[0.08] dark:border-white/[0.10] text-[#1D1D1F] dark:text-[#F5F5F7] outline-none focus:border-[#007AFF] dark:focus:border-[#0A84FF]"
                 />
                 <input
                   type="text"
                   value={scriptureRef}
                   onChange={(e) => setScriptureRef(e.target.value)}
                   placeholder="VD: Thi-thiên 23:1"
-                  className="w-full px-3 py-2 text-sm rounded-lg bg-white dark:bg-[#0D1016] border border-[#DDD9CE] dark:border-[#2A3242] outline-none focus:border-[#9A7422] dark:focus:border-[#D4AE58]"
+                  className="w-full px-3 py-2 text-sm rounded-[10px] bg-black/[0.04] dark:bg-white/[0.07] border border-black/[0.08] dark:border-white/[0.10] text-[#1D1D1F] dark:text-[#F5F5F7] outline-none focus:border-[#007AFF] dark:focus:border-[#0A84FF]"
                 />
               </div>
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-[#62666D] dark:text-[#98A0AE] mb-1">
+            <label className="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1">
               Lời bài hát * (mỗi đoạn cách nhau 1 dòng trống để tự tách slide; ghi &quot;Câu 1:&quot;, &quot;Điệp khúc:&quot;…)
             </label>
             <textarea
               value={rawLyrics}
               onChange={(e) => setRawLyrics(e.target.value)}
               rows={10}
-              className="w-full px-3.5 py-2.5 text-sm leading-relaxed rounded-lg bg-white dark:bg-[#0D1016] border border-[#DDD9CE] dark:border-[#2A3242] outline-none focus:border-[#9A7422] dark:focus:border-[#D4AE58] font-serif"
+              className="w-full px-3.5 py-2.5 text-sm leading-relaxed rounded-[10px] bg-black/[0.04] dark:bg-white/[0.07] border border-black/[0.08] dark:border-white/[0.10] text-[#1D1D1F] dark:text-[#F5F5F7] outline-none focus:border-[#007AFF] dark:focus:border-[#0A84FF] font-serif"
             />
           </div>
 
@@ -274,13 +274,13 @@ export function HymnEditorModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-sm font-medium rounded-lg border border-[#DDD9CE] dark:border-[#2A3242] text-[#62666D] dark:text-[#98A0AE] hover:bg-[#ECEAE3] dark:hover:bg-[#1F2633] cursor-pointer"
+              className="px-4 py-2 text-sm font-medium rounded-[9px] text-[#6E6E73] dark:text-[#A1A1A6] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] cursor-pointer"
             >
               Hủy
             </button>
             <button
               type="submit"
-              className="px-5 py-2 text-sm font-medium rounded-lg bg-[#1C1D20] text-[#F7F6F2] hover:bg-[#31333A] dark:bg-[#D4AE58] dark:text-[#0D1016] dark:hover:bg-[#E0BE70] cursor-pointer"
+              className="px-5 py-2 text-sm font-medium rounded-[9px] bg-[#007AFF] text-white hover:bg-[#0066D6] dark:bg-[#0A84FF] dark:hover:bg-[#409CFF] cursor-pointer"
             >
               {initialHymn ? 'Lưu thay đổi' : 'Thêm bài hát'}
             </button>

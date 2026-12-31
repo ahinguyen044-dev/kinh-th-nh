@@ -23,7 +23,13 @@ import type {
   ResolvedPassage,
 } from '../types/bible';
 import { chunkVersesIntoSlides, parseBibleReference } from '../utils/bibleParser';
-import { stepFontScale } from '../utils/slideStyles';
+import {
+  computeBibleRefFontSize,
+  resolveBiblePaddingPercent,
+  resolveBibleWidthClass,
+  sanitizeHexColor,
+  stepFontScale,
+} from '../utils/slideStyles';
 import { CustomBackdropManager } from './CustomBackdropManager';
 import { TranslationSwitch } from './TranslationSwitch';
 import { ZoomControl } from './ZoomControl';
@@ -297,12 +303,37 @@ export function ProjectionScreen({
               : 1.35;
 
   const computedFontSize = `clamp(1.1rem, ${(baseRem * settings.fontScale * 0.92).toFixed(2)}vw + 0.55rem, ${(baseRem * settings.fontScale).toFixed(2)}rem)`;
+  const computedRefFontSize = computeBibleRefFontSize(
+    settings.fontScale,
+    settings.bibleRefScale
+  );
 
   const isLightTheme = backdrop.isLight && !blackout;
   const textColor = isLightTheme ? 'text-[#18191D]' : 'text-[#F6F3EC]';
   const secondaryTextColor = isLightTheme ? 'text-[#3F434B]' : 'text-[#E7E2D4]/90';
   const refColor = isLightTheme ? 'text-[#846114]' : 'text-[#E3C170]';
+  const refShadow = isLightTheme ? '' : 'drop-shadow-[0_2px_12px_rgba(0,0,0,0.48)]';
   const creditColor = isLightTheme ? 'text-[#5A5E66]' : 'text-[#C6C9D0]/85';
+  const customBibleTextColor = sanitizeHexColor(settings.bibleTextColor);
+  const customBibleRefColor = sanitizeHexColor(settings.bibleRefColor);
+  const alignClass =
+    settings.textAlign === 'left'
+      ? 'text-left'
+      : settings.textAlign === 'right'
+        ? 'text-right'
+        : 'text-center';
+  const justifyClass =
+    settings.textAlign === 'left'
+      ? 'justify-start'
+      : settings.textAlign === 'right'
+        ? 'justify-end'
+        : 'justify-center';
+  const bibleWidthClass = resolveBibleWidthClass(settings.bibleContentWidth);
+  const biblePaddingX = resolveBiblePaddingPercent(
+    settings.bibleContentWidth,
+    settings.biblePaddingX
+  );
+  const bibleIsFull = settings.bibleContentWidth === 'full';
 
   const canGoPrev = slideIndex > 0 || currentRefIndex > 0;
   const canGoNext =
@@ -317,7 +348,7 @@ export function ProjectionScreen({
       data-testid="projection-screen"
       onMouseMove={bumpControls}
       onClick={bumpControls}
-      className={`fixed inset-0 z-50 flex flex-col justify-center overflow-hidden select-none ${backdrop.bgClass} animate-backdrop-fade`}
+      className={`fixed inset-0 z-50 flex flex-col justify-center overflow-hidden ${backdrop.bgClass} animate-backdrop-fade`}
     >
       {/* Background photograph */}
       {backdrop.imageUrl && (
@@ -357,7 +388,7 @@ export function ProjectionScreen({
 
       {/* Top quiet header (shows reference context on hover/active) */}
       <div
-        className={`relative z-10 flex items-center justify-between px-6 md:px-10 pt-6 pb-2 transition-opacity duration-200 ${
+        className={`relative z-10 flex items-center justify-between px-6 md:px-10 pt-6 pb-2 select-none transition-opacity duration-200 ${
           controlsVisible ? 'opacity-100' : 'opacity-0 pointer-events-none'
         }`}
       >
@@ -367,7 +398,7 @@ export function ProjectionScreen({
           className={`inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium rounded-lg backdrop-blur-md transition-colors cursor-pointer ${
             isLightTheme
               ? 'bg-black/8 text-[#1C1D20] hover:bg-black/14'
-              : 'bg-black/45 text-[#F4F1EA] hover:bg-black/65 border border-white/12'
+              : 'bg-black/45 text-slate-50 hover:bg-black/65 border border-white/12'
           }`}
         >
           <ArrowLeft className="w-4 h-4" aria-hidden="true" />
@@ -381,7 +412,7 @@ export function ProjectionScreen({
             className={`inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium rounded-lg backdrop-blur-md transition-colors cursor-pointer ${
               isLightTheme
                 ? 'bg-black/8 text-[#1C1D20] hover:bg-black/14'
-                : 'bg-black/45 text-[#F4F1EA] hover:bg-black/65 border border-white/12'
+                : 'bg-black/45 text-slate-50 hover:bg-black/65 border border-white/12'
             }`}
           >
             <BookOpen className="w-4 h-4" aria-hidden="true" />
@@ -392,47 +423,59 @@ export function ProjectionScreen({
 
       {/* Main scripture projection stage */}
       <main
-        className={`relative z-10 flex-1 flex flex-col px-7 sm:px-12 md:px-20 lg:px-28 py-8 overflow-y-auto overflow-x-auto transition-opacity duration-200 ${
+        style={{
+          paddingLeft: `${biblePaddingX}%`,
+          paddingRight: `${biblePaddingX}%`,
+        }}
+        className={`relative z-10 flex-1 flex flex-col ${
+          bibleIsFull ? 'py-3 sm:py-5' : 'py-8'
+        } overflow-y-auto overflow-x-auto transition-opacity duration-200 ${
           hideText || blackout || whiteout ? 'opacity-0' : 'opacity-100'
         }`}
       >
-        <div
-          className={`w-full max-w-[1160px] mx-auto my-auto ${
-            settings.textAlign === 'center' ? 'text-center' : 'text-left'
-          }`}
-        >
+        <div className={`w-full ${bibleWidthClass} mx-auto my-auto ${alignClass}`}>
           {loading ? (
             <div className="space-y-4">
-              <p className={`text-sm font-medium ${refColor}`}>{requestedLabel}</p>
+              <p className={`font-serif text-2xl md:text-3xl font-bold tracking-tight ${refColor} ${refShadow}`}>
+                {requestedLabel}
+              </p>
               <p className={`text-xl md:text-2xl ${textColor} opacity-80`}>
                 Đang mở câu Kinh Thánh…
               </p>
             </div>
           ) : error ? (
             <div className="space-y-4 max-w-xl mx-auto">
-              <p className={`text-lg font-medium ${refColor}`}>{requestedLabel}</p>
+              <p className={`font-serif text-2xl md:text-3xl font-bold tracking-tight ${refColor} ${refShadow}`}>
+                {requestedLabel}
+              </p>
               <p className={`text-xl ${textColor}`}>{error}</p>
               <button
                 type="button"
                 onClick={onClose}
-                className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg bg-[#D4AE58] text-[#0D1016] hover:bg-[#E0BE70] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg bg-blue-600 text-white hover:bg-blue-700 transition-colors cursor-pointer"
               >
                 {backLabel ?? 'Quay lại'}
               </button>
             </div>
           ) : passage ? (
-            <div key={`${passage.reference.canonicalLabel}-${slideIndex}`} className="animate-projection-in space-y-8 md:space-y-10">
+            <div key={`${passage.reference.canonicalLabel}-${slideIndex}`} className="animate-projection-in space-y-6 md:space-y-8">
               {/* Full Scripture Verse Text */}
               <div
-                style={{ fontSize: computedFontSize, lineHeight: 1.48 }}
-                className={`${settings.fontFamily === 'serif' ? 'font-serif' : 'font-sans'} font-normal tracking-[-0.005em] ${textColor} drop-shadow-[0_2px_18px_rgba(0,0,0,0.45)] space-y-5`}
+                data-copyable="true"
+                style={{
+                  fontSize: computedFontSize,
+                  lineHeight: bibleIsFull ? 1.38 : 1.48,
+                  color: customBibleTextColor,
+                }}
+                className={`${settings.fontFamily === 'serif' ? 'font-serif' : 'font-sans'} font-normal tracking-[-0.005em] ${!customBibleTextColor ? textColor : ''} drop-shadow-[0_2px_18px_rgba(0,0,0,0.45)] space-y-4 select-text cursor-text`}
               >
                 {currentSlide.map((v) => (
-                  <div key={v.verse} className="space-y-2.5">
-                    <p className="text-balance">
+                  <div key={v.verse} className="space-y-2">
+                    <p className={bibleIsFull ? '' : 'text-balance'}>
                       {settings.showVerseNumbers && (
                         <sup
-                          className={`mr-2 text-[0.5em] font-mono font-medium tabular-nums align-super ${refColor}`}
+                          style={{ color: customBibleRefColor }}
+                          className={`mr-2 text-[0.5em] font-mono font-medium tabular-nums align-super ${!customBibleRefColor ? refColor : ''}`}
                         >
                           {v.verse}
                         </sup>
@@ -441,11 +484,13 @@ export function ProjectionScreen({
                     </p>
                     {translation === 'bilingual' && v.secondaryText && (
                       <p
-                        className={`text-balance text-[0.86em] italic leading-[1.45] ${secondaryTextColor}`}
+                        style={{ color: customBibleTextColor }}
+                        className={`${bibleIsFull ? '' : 'text-balance'} text-[0.86em] italic leading-[1.42] ${customBibleTextColor ? 'opacity-90' : secondaryTextColor}`}
                       >
                         {settings.showVerseNumbers && (
                           <sup
-                            className={`mr-1.5 not-italic text-[0.52em] font-mono font-medium tabular-nums align-super ${refColor} opacity-80`}
+                            style={{ color: customBibleRefColor }}
+                            className={`mr-1.5 not-italic text-[0.52em] font-mono font-medium tabular-nums align-super ${!customBibleRefColor ? refColor : ''} opacity-80`}
                           >
                             {v.verse}
                           </sup>
@@ -459,21 +504,22 @@ export function ProjectionScreen({
 
               {/* Clean Scripture Reference Attribution */}
               <div
-                className={`flex flex-wrap items-center gap-x-3 gap-y-1 ${
-                  settings.textAlign === 'center' ? 'justify-center' : 'justify-start'
-                }`}
+                data-copyable="true"
+                className={`flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-1 select-text cursor-text ${justifyClass}`}
               >
                 <span
-                  className={`font-serif text-xl sm:text-2xl md:text-[28px] font-semibold tracking-tight ${refColor}`}
+                  data-testid="bible-reference-title"
+                  style={{ fontSize: computedRefFontSize, color: customBibleRefColor }}
+                  className={`font-serif font-bold leading-tight tracking-tight ${!customBibleRefColor ? refColor : ''} ${refShadow}`}
                 >
                   {slideLabel}
                 </span>
                 {settings.showTranslationCredit && (
                   <>
-                    <span aria-hidden="true" className={`text-base ${creditColor}`}>
+                    <span aria-hidden="true" className={`text-lg ${creditColor}`}>
                       ·
                     </span>
-                    <span className={`text-sm md:text-base font-medium ${creditColor}`}>
+                    <span className={`text-base md:text-lg font-medium ${creditColor}`}>
                       {passage.translationLabel}
                     </span>
                   </>
@@ -487,7 +533,7 @@ export function ProjectionScreen({
       {/* Subtle backdrop picker popover */}
       {showBackdrops && (
         <div
-          className="fixed bottom-24 left-1/2 -translate-x-1/2 z-40 w-[min(94vw,600px)] max-h-[70vh] overflow-y-auto p-4 rounded-xl bg-[#11151C]/96 border border-white/15 backdrop-blur-xl shadow-2xl text-[#F4F1EA] space-y-3.5"
+          className="fixed bottom-24 left-1/2 -translate-x-1/2 z-40 w-[min(94vw,600px)] max-h-[70vh] overflow-y-auto p-4 rounded-xl bg-[#0F172A]/95 border border-white/15 backdrop-blur-xl shadow-2xl text-slate-50 space-y-3.5"
           onClick={(e) => e.stopPropagation()}
         >
           <div className="flex items-center justify-between">
@@ -564,7 +610,7 @@ export function ProjectionScreen({
         <form
           onSubmit={handleJumpSubmit}
           onClick={(e) => e.stopPropagation()}
-          className="fixed bottom-24 left-1/2 -translate-x-1/2 z-40 w-[min(92vw,420px)] p-3 rounded-xl bg-[#11151C]/95 border border-white/15 backdrop-blur-xl shadow-2xl text-[#F4F1EA] space-y-2"
+          className="fixed bottom-24 left-1/2 -translate-x-1/2 z-40 w-[min(92vw,420px)] p-3 rounded-xl bg-[#0F172A]/95 border border-white/15 backdrop-blur-xl shadow-2xl text-slate-50 space-y-2"
         >
           <div className="flex items-center gap-2">
             <Search className="w-4 h-4 text-[#D4AE58] shrink-0" aria-hidden="true" />
@@ -581,7 +627,7 @@ export function ProjectionScreen({
             />
             <button
               type="submit"
-              className="px-3 py-1.5 text-xs font-medium rounded-md bg-[#D4AE58] text-[#0D1016] hover:bg-[#E0BE70] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="px-3 py-1.5 text-xs font-medium rounded-md bg-blue-600 text-white hover:bg-blue-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               Chiếu
             </button>
@@ -599,7 +645,7 @@ export function ProjectionScreen({
             : 'opacity-0 pointer-events-none'
         }`}
       >
-        <div className="flex flex-wrap items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#0D1016]/82 border border-white/12 backdrop-blur-xl text-[#F4F1EA] shadow-2xl">
+        <div className="flex flex-wrap items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#0D1016]/82 border border-white/12 backdrop-blur-xl text-slate-50 shadow-2xl">
           <button
             type="button"
             onClick={goPrevSlide}
@@ -650,7 +696,7 @@ export function ProjectionScreen({
             aria-label="Tìm và chuyển nhanh địa chỉ Kinh Thánh"
             title="Chuyển nhanh địa chỉ (/)"
             className={`p-2 rounded-lg transition-colors cursor-pointer ${
-              showJumpInput ? 'bg-[#D4AE58]/25 text-[#E3C170]' : 'hover:bg-white/12'
+              showJumpInput ? 'bg-blue-500/25 text-blue-300' : 'hover:bg-white/12'
             }`}
           >
             <Search className="w-4 h-4" aria-hidden="true" />
@@ -665,7 +711,7 @@ export function ProjectionScreen({
             aria-label="Đổi phông nền trình chiếu"
             title="Phông nền"
             className={`p-2 rounded-lg transition-colors cursor-pointer ${
-              showBackdrops ? 'bg-[#D4AE58]/25 text-[#E3C170]' : 'hover:bg-white/12'
+              showBackdrops ? 'bg-blue-500/25 text-blue-300' : 'hover:bg-white/12'
             }`}
           >
             <ImageIcon className="w-4 h-4" aria-hidden="true" />
@@ -677,7 +723,7 @@ export function ProjectionScreen({
             aria-label={hideText ? 'Hiện chữ' : 'Ẩn chữ'}
             title="Ẩn/hiện chữ (C)"
             className={`p-2 rounded-lg transition-colors cursor-pointer ${
-              hideText ? 'bg-[#D4AE58]/25 text-[#E3C170]' : 'hover:bg-white/12'
+              hideText ? 'bg-blue-500/25 text-blue-300' : 'hover:bg-white/12'
             }`}
           >
             {hideText ? (
@@ -696,7 +742,7 @@ export function ProjectionScreen({
             aria-label={blackout ? 'Tắt màn đen' : 'Bật màn đen'}
             title="Màn đen (B)"
             className={`p-2 rounded-lg transition-colors cursor-pointer ${
-              blackout ? 'bg-[#D4AE58]/25 text-[#E3C170]' : 'hover:bg-white/12'
+              blackout ? 'bg-blue-500/25 text-blue-300' : 'hover:bg-white/12'
             }`}
           >
             <Moon className="w-4 h-4" aria-hidden="true" />
@@ -711,7 +757,7 @@ export function ProjectionScreen({
             aria-label={whiteout ? 'Tắt màn trắng' : 'Bật màn trắng'}
             title="Màn trắng (W)"
             className={`p-2 rounded-lg transition-colors cursor-pointer ${
-              whiteout ? 'bg-[#D4AE58]/25 text-[#E3C170]' : 'hover:bg-white/12'
+              whiteout ? 'bg-blue-500/25 text-blue-300' : 'hover:bg-white/12'
             }`}
           >
             <Sun className="w-4 h-4" aria-hidden="true" />

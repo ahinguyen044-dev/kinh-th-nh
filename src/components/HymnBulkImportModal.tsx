@@ -70,15 +70,15 @@ export function HymnBulkImportModal({
       role="dialog"
       aria-modal="true"
       aria-label="Nhập hàng loạt bài hát Thánh ca"
-      className="fixed inset-0 z-[95] flex items-center justify-center bg-black/55 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-[95] flex items-center justify-center bg-black/45 backdrop-blur-sm p-4"
     >
-      <div className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl bg-[#FCFBF8] dark:bg-[#141821] border border-[#E5E2D9] dark:border-[#242B38] shadow-2xl overflow-hidden">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[#E5E2D9] dark:border-[#242B38]">
+      <div className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-[18px] bg-white/95 dark:bg-[#2C2C2E]/95 backdrop-blur-2xl border border-black/[0.09] dark:border-white/[0.12] shadow-2xl overflow-hidden">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-black/[0.07] dark:border-white/[0.08]">
           <div>
-            <h2 className="font-serif text-xl font-semibold text-[#1C1D20] dark:text-[#F4F1EA]">
+            <h2 className="font-serif text-xl font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
               Nhập hàng loạt Thánh ca (.txt / .json)
             </h2>
-            <p className="text-xs text-[#62666D] dark:text-[#98A0AE] mt-0.5">
+            <p className="text-xs text-[#6E6E73] dark:text-[#A1A1A6] mt-0.5">
               Dán hoặc tải cả quyển sách hát Ê-đê / Việt để thêm nhanh cùng lúc
             </p>
           </div>
@@ -86,7 +86,7 @@ export function HymnBulkImportModal({
             type="button"
             onClick={onClose}
             aria-label="Đóng"
-            className="p-1.5 rounded-lg text-[#62666D] hover:bg-[#ECEAE3] dark:hover:bg-[#1F2633] cursor-pointer"
+            className="p-1.5 rounded-full text-[#6E6E73] hover:bg-black/[0.06] dark:text-[#A1A1A6] dark:hover:bg-white/[0.10] cursor-pointer"
           >
             <X className="w-5 h-5" aria-hidden="true" />
           </button>
@@ -101,26 +101,26 @@ export function HymnBulkImportModal({
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-medium text-[#62666D] dark:text-[#98A0AE] mb-1">
+              <label className="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1">
                 Ngôn ngữ mặc định
               </label>
               <select
                 value={defaultLanguage}
                 onChange={(e) => setDefaultLanguage(e.target.value as HymnLanguage)}
-                className="w-full px-3 py-2 text-sm rounded-lg bg-white dark:bg-[#0D1016] border border-[#DDD9CE] dark:border-[#2A3242] outline-none focus:border-[#9A7422]"
+                className="w-full px-3 py-2 text-sm rounded-[10px] bg-black/[0.04] dark:bg-white/[0.07] border border-black/[0.08] dark:border-white/[0.10] text-[#1D1D1F] dark:text-[#F5F5F7] outline-none focus:border-[#007AFF] dark:focus:border-[#0A84FF]"
               >
                 <option value="ede">Tiếng Ê-đê</option>
                 <option value="vi">Tiếng Việt</option>
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-[#62666D] dark:text-[#98A0AE] mb-1">
+              <label className="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1">
                 Đề tài mặc định
               </label>
               <select
                 value={defaultCategory}
                 onChange={(e) => setDefaultCategory(e.target.value as HymnCategory)}
-                className="w-full px-3 py-2 text-sm rounded-lg bg-white dark:bg-[#0D1016] border border-[#DDD9CE] dark:border-[#2A3242] outline-none focus:border-[#9A7422]"
+                className="w-full px-3 py-2 text-sm rounded-[10px] bg-black/[0.04] dark:bg-white/[0.07] border border-black/[0.08] dark:border-white/[0.10] text-[#1D1D1F] dark:text-[#F5F5F7] outline-none focus:border-[#007AFF] dark:focus:border-[#0A84FF]"
               >
                 {(Object.keys(HYMN_CATEGORY_LABELS) as HymnCategory[]).map((cat) => (
                   <option key={cat} value={cat}>
@@ -140,7 +140,7 @@ export function HymnBulkImportModal({
               <button
                 type="button"
                 onClick={() => fileRef.current?.click()}
-                className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-sm font-medium rounded-lg border border-[#DDD9CE] dark:border-[#2A3242] bg-white dark:bg-[#0D1016] hover:border-[#9A7422] cursor-pointer"
+                className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-sm font-medium rounded-[10px] border border-black/[0.09] dark:border-white/[0.12] bg-white dark:bg-[#3A3A3C]/60 text-[#1D1D1F] dark:text-[#F5F5F7] hover:border-[#007AFF] cursor-pointer"
               >
                 <Upload className="w-4 h-4" aria-hidden="true" />
                 <span>Chọn tệp</span>
@@ -150,13 +150,13 @@ export function HymnBulkImportModal({
 
           <div>
             <div className="flex items-center justify-between gap-2 mb-1">
-              <label className="text-xs font-medium text-[#62666D] dark:text-[#98A0AE]">
+              <label className="text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6]">
                 Nội dung (ngăn cách mỗi bài bằng dòng <code className="font-mono">---</code>, hoặc dán JSON)
               </label>
               <button
                 type="button"
                 onClick={() => setRawText(SAMPLE_FORMAT)}
-                className="text-xs font-medium text-[#9A7422] dark:text-[#D4AE58] hover:underline cursor-pointer"
+                className="text-xs font-medium text-[#007AFF] dark:text-[#0A84FF] hover:underline cursor-pointer"
               >
                 Chèn mẫu
               </button>
@@ -169,19 +169,19 @@ export function HymnBulkImportModal({
               }}
               rows={9}
               placeholder={SAMPLE_FORMAT}
-              className="w-full px-3.5 py-2.5 text-sm leading-relaxed rounded-lg bg-white dark:bg-[#0D1016] border border-[#DDD9CE] dark:border-[#2A3242] outline-none focus:border-[#9A7422] font-mono"
+              className="w-full px-3.5 py-2.5 text-sm leading-relaxed rounded-[10px] bg-black/[0.04] dark:bg-white/[0.07] border border-black/[0.08] dark:border-white/[0.10] text-[#1D1D1F] dark:text-[#F5F5F7] outline-none focus:border-[#007AFF] dark:focus:border-[#0A84FF] font-mono"
             />
           </div>
 
-          <div className="rounded-lg bg-[#F3EEE1]/70 dark:bg-[#1A202D] border border-[#E5DEC9] dark:border-[#2A3242] px-4 py-2.5 flex items-center justify-between text-xs">
-            <span className="text-[#4A4E55] dark:text-[#C4CAD4]">
+          <div className="rounded-[10px] bg-[#007AFF]/[0.08] dark:bg-[#0A84FF]/[0.14] border border-[#007AFF]/[0.18] dark:border-[#0A84FF]/[0.24] px-4 py-2.5 flex items-center justify-between text-xs">
+            <span className="text-[#3A3A3C] dark:text-[#D1D1D6]">
               Đã nhận diện:{' '}
-              <strong className="text-[#1C1D20] dark:text-[#F4F1EA]">
+              <strong className="text-[#1D1D1F] dark:text-[#F5F5F7]">
                 {previewHymns.length} bài hát
               </strong>
             </span>
             {previewHymns.length > 0 && (
-              <span className="truncate max-w-[300px] text-[#7D5C16] dark:text-[#E3C170]">
+              <span className="truncate max-w-[300px] text-[#007AFF] dark:text-[#64D2FF]">
                 {previewHymns
                   .slice(0, 3)
                   .map((h) => h.title)
@@ -195,7 +195,7 @@ export function HymnBulkImportModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-sm font-medium rounded-lg border border-[#DDD9CE] dark:border-[#2A3242] text-[#62666D] dark:text-[#98A0AE] hover:bg-[#ECEAE3] dark:hover:bg-[#1F2633] cursor-pointer"
+              className="px-4 py-2 text-sm font-medium rounded-[9px] text-[#6E6E73] dark:text-[#A1A1A6] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] cursor-pointer"
             >
               Hủy
             </button>
@@ -203,7 +203,7 @@ export function HymnBulkImportModal({
               type="button"
               disabled={previewHymns.length === 0}
               onClick={handleConfirm}
-              className="px-5 py-2 text-sm font-medium rounded-lg bg-[#1C1D20] text-[#F7F6F2] hover:bg-[#31333A] disabled:opacity-40 dark:bg-[#D4AE58] dark:text-[#0D1016] dark:hover:bg-[#E0BE70] cursor-pointer disabled:cursor-not-allowed"
+              className="px-5 py-2 text-sm font-medium rounded-[9px] bg-[#007AFF] text-white hover:bg-[#0066D6] disabled:opacity-40 dark:bg-[#0A84FF] dark:hover:bg-[#409CFF] cursor-pointer disabled:cursor-not-allowed"
             >
               Nhập {previewHymns.length > 0 ? `${previewHymns.length} bài` : ''}
             </button>

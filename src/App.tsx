@@ -1,16 +1,20 @@
 import { useCallback, useEffect, useState } from 'react';
 import { BibleExplorer } from './components/BibleExplorer';
 import { DeckPresenter } from './components/DeckPresenter';
+import { DualScreenBar } from './components/DualScreenBar';
+import { FolderWorkspace } from './components/FolderWorkspace';
 import { HymnBulkImportModal } from './components/HymnBulkImportModal';
 import { HymnEditorModal } from './components/HymnEditorModal';
 import { HymnLibrary } from './components/HymnLibrary';
 import { PptxImportModal } from './components/PptxImportModal';
 import { ProjectionScreen } from './components/ProjectionScreen';
 import { QueuePanel } from './components/QueuePanel';
+import { SelectionCopyBar } from './components/SelectionCopyBar';
 import { SermonEditorModal } from './components/SermonEditorModal';
 import { SermonStudio } from './components/SermonStudio';
 import { ThemeStudio } from './components/ThemeStudio';
 import { TopBar } from './components/TopBar';
+import { useDualScreenController } from './hooks/useDualScreenController';
 import type {
   BackdropId,
   BibleTranslation,
@@ -23,6 +27,7 @@ import type {
   QueueItem,
   ResolvedPassage,
   Sermon,
+  SermonFolder,
   SlideStyle,
   WorkspaceTheme,
 } from './types/bible';
@@ -44,10 +49,28 @@ import {
   parseBackupPayload,
 } from './utils/backup';
 import { hymnToSermonDeck } from './utils/hymns';
+import { getBackdropById } from './data/backdrops';
+import { exportHymnToPptx, exportSermonToPptx } from './utils/pptxExporter';
+import { resolveEffectiveBrandTitle } from './utils/idleScreen';
 import { richTextToPlainText } from './utils/richText';
 import { clampFontScale } from './utils/slideStyles';
 import {
+  getWorkspaceThemeMeta,
+  isDarkWorkspaceTheme,
+  reorderSlides,
+} from './utils/themes';
+import {
+  clearDirectoryHandle,
+  loadDirectoryHandle,
+  pickLocalDirectory,
+  queryDirectoryPermission,
+  readWorkspaceFromDirectory,
+  saveDirectoryHandle,
+  syncWorkspaceToDirectory,
+} from './utils/localFolderStore';
+import {
   loadBibleTranslation,
+  loadFolders,
   loadHymns,
   loadProjectionSettings,
   loadQueue,
@@ -55,6 +78,7 @@ import {
   loadWorkspaceTheme,
   recordDeletedHymnId,
   saveBibleTranslation,
+  saveFolders,
   saveHymns,
   saveProjectionSettings,
   saveQueue,
@@ -63,12 +87,19 @@ import {
 } from './utils/storage';
 
 export default function App() {
-  const { customBackdrops, mergeExternalBackdrops } = useCustomBackdrops();
+  const { customBackdrops, customMediaUrls, mergeExternalBackdrops } = useCustomBackdrops();
   const [activeTab, setActiveTab] = useState<NavTab>('sermons');
+  const [folders, setFolders] = useState<SermonFolder[]>(() => loadFolders());
   const [sermons, setSermons] = useState<Sermon[]>(() => loadSermons());
   const [activeSermonId, setActiveSermonId] = useState<string>(
     () => loadSermons()[0]?.id ?? ''
   );
+  // Real local folder sync state (File System Access API + persisted handle)
+  const [localDirHandle, setLocalDirHandle] = useState<FileSystemDirectoryHandle | null>(null);
+  const [localPermission, setLocalPermission] = useState<PermissionState | 'none'>('none');
+  const [autoSaveLocal, setAutoSaveLocal] = useState(true);
+  const [lastSavedLocalAt, setLastSavedLocalAt] = useState<number | null>(null);
+  const [isSyncingLocal, setIsSyncingLocal] = useState(false);
   const [hymns, setHymns] = useState<Hymn[]>(() => loadHymns());
   const [queue, setQueue] = useState<QueueItem[]>(() => loadQueue());
   const [settings, setSettings] = useState<ProjectionSettings>(() =>
@@ -113,16 +144,24 @@ export default function App() {
     setToast(message);
   }, []);
 
+  const dualScreen = useDualScreenController({
+    settings,
+    translation,
+    sermons,
+    onNotify: showToast,
+  });
+
   useEffect(() => {
     if (!toast) return;
     const timer = window.setTimeout(() => setToast(null), 2400);
     return () => window.clearTimeout(timer);
   }, [toast]);
 
-  // Sync dual-theme `.dark` class on <html>
+  // Sync data-theme attribute & `.dark` class on <html> for all 6 themes
   useEffect(() => {
     const root = document.documentElement;
-    if (workspaceTheme === 'dark') {
+    root.dataset.theme = workspaceTheme;
+    if (isDarkWorkspaceTheme(workspaceTheme)) {
       root.classList.add('dark');
     } else {
       root.classList.remove('dark');
@@ -134,6 +173,41 @@ export default function App() {
   useEffect(() => {
     saveSermons(sermons);
   }, [sermons]);
+
+  useEffect(() => {
+    saveFolders(folders);
+  }, [folders]);
+
+  // Restore saved local folder handle on app start across sessions
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const savedHandle = await loadDirectoryHandle();
+      if (!active || !savedHandle) return;
+      setLocalDirHandle(savedHandle);
+      const perm = await queryDirectoryPermission(savedHandle, 'readwrite');
+      if (active) setLocalPermission(perm);
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Debounced auto-save to the linked local computer folder when permission is granted
+  useEffect(() => {
+    if (!localDirHandle || !autoSaveLocal || localPermission !== 'granted') return;
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        try {
+          await syncWorkspaceToDirectory(localDirHandle, folders, sermons);
+          setLastSavedLocalAt(Date.now());
+        } catch {
+          // Silent background failure; user can retry manually
+        }
+      })();
+    }, 1800);
+    return () => window.clearTimeout(timer);
+  }, [localDirHandle, autoSaveLocal, localPermission, folders, sermons]);
 
   useEffect(() => {
     saveHymns(hymns);
@@ -158,15 +232,43 @@ export default function App() {
       translationOverride?: BibleTranslation
     ) => {
       const activeTranslation = translationOverride ?? translation;
-      setRequestedLabel(
-        activeTranslation === 'ede' ? ref.edeCanonicalLabel : ref.canonicalLabel
-      );
-      setProjectionOpen(true);
-      setProjectionLoading(true);
-      setProjectionError(null);
+      const label =
+        activeTranslation === 'ede' ? ref.edeCanonicalLabel : ref.canonicalLabel;
+      setRequestedLabel(label);
       if (contextRefs) {
         setProjectionContextRefs(contextRefs);
       }
+
+      if (dualScreen.shouldUseSecondScreen) {
+        const openingNow = !dualScreen.isConnected;
+        setProjectionOpen(false);
+        setDeckOpen(false);
+        if (openingNow) {
+          dualScreen.clearProjector();
+          dualScreen.ensureProjectorOpen();
+        }
+        try {
+          const resolved = await resolvePassage(ref, activeTranslation);
+          setProjectedPassage(resolved);
+          dualScreen.projectBiblePassage(resolved, 0);
+          showToast(
+            openingNow
+              ? `Đang mở màn 2 và chiếu: ${label}`
+              : `Đang chiếu lên màn 2: ${label}`
+          );
+        } catch (err) {
+          showToast(
+            err instanceof Error
+              ? err.message
+              : 'Không thể tải câu Kinh Thánh này.'
+          );
+        }
+        return;
+      }
+
+      setProjectionOpen(true);
+      setProjectionLoading(true);
+      setProjectionError(null);
 
       try {
         const resolved = await resolvePassage(ref, activeTranslation);
@@ -182,7 +284,7 @@ export default function App() {
         setProjectionLoading(false);
       }
     },
-    [translation]
+    [translation, dualScreen, showToast]
   );
 
   const handleChangeTranslation = useCallback(
@@ -287,22 +389,58 @@ export default function App() {
     [showToast]
   );
 
-  const handlePresentDeck = useCallback((sermon: Sermon, startIndex = 0) => {
-    setEphemeralDeck(null);
-    setDeckSermonId(sermon.id);
-    setDeckSlideIndex(startIndex);
-    setProjectionOpen(false);
-    setDeckOpen(true);
-  }, []);
+  const handlePresentDeck = useCallback(
+    (sermon: Sermon, startIndex = 0) => {
+      if (dualScreen.shouldUseSecondScreen) {
+        const openingNow = !dualScreen.isConnected;
+        setProjectionOpen(false);
+        setDeckOpen(false);
+        dualScreen.projectDeck(sermon, startIndex, 'sermon');
+        if (openingNow) {
+          dualScreen.ensureProjectorOpen();
+        }
+        showToast(
+          openingNow
+            ? `Đang mở màn 2 và chiếu: ${sermon.title} (Trang ${startIndex + 1})`
+            : `Đang chiếu lên màn 2: ${sermon.title} (Trang ${startIndex + 1})`
+        );
+        return;
+      }
+      setEphemeralDeck(null);
+      setDeckSermonId(sermon.id);
+      setDeckSlideIndex(startIndex);
+      setProjectionOpen(false);
+      setDeckOpen(true);
+    },
+    [dualScreen, showToast]
+  );
 
-  const handlePresentHymn = useCallback((hymn: Hymn, startIndex = 0) => {
-    const deck = hymnToSermonDeck(hymn);
-    setDeckSermonId(null);
-    setEphemeralDeck(deck);
-    setDeckSlideIndex(startIndex);
-    setProjectionOpen(false);
-    setDeckOpen(true);
-  }, []);
+  const handlePresentHymn = useCallback(
+    (hymn: Hymn, startIndex = 0) => {
+      const deck = hymnToSermonDeck(hymn);
+      if (dualScreen.shouldUseSecondScreen) {
+        const openingNow = !dualScreen.isConnected;
+        setProjectionOpen(false);
+        setDeckOpen(false);
+        dualScreen.projectDeck(deck, startIndex, 'hymn');
+        if (openingNow) {
+          dualScreen.ensureProjectorOpen();
+        }
+        showToast(
+          openingNow
+            ? `Đang mở màn 2 và chiếu Thánh ca: ${hymn.title} (Trang ${startIndex + 1})`
+            : `Đang chiếu Thánh ca lên màn 2: ${hymn.title} (Trang ${startIndex + 1})`
+        );
+        return;
+      }
+      setDeckSermonId(null);
+      setEphemeralDeck(deck);
+      setDeckSlideIndex(startIndex);
+      setProjectionOpen(false);
+      setDeckOpen(true);
+    },
+    [dualScreen, showToast]
+  );
 
   const handleSaveHymn = useCallback(
     (data: {
@@ -561,15 +699,73 @@ export default function App() {
           const pos = s.slides.findIndex((sl) => sl.index === slideIndex);
           const target = pos + direction;
           if (pos < 0 || target < 0 || target >= s.slides.length) return s;
-          const copy = [...s.slides];
-          const [moved] = copy.splice(pos, 1);
-          copy.splice(target, 0, moved);
-          const reindexed = copy.map((sl, i) => ({ ...sl, index: i + 1 }));
-          return { ...s, slides: reindexed, updatedAt: Date.now() };
+          return {
+            ...s,
+            slides: reorderSlides(s.slides, pos, target),
+            updatedAt: Date.now(),
+          };
         })
       );
     },
     []
+  );
+
+  const handleReorderSlide = useCallback(
+    (sermonId: string, fromPos: number, toPos: number) => {
+      setSermons((prev) =>
+        prev.map((s) => {
+          if (s.id !== sermonId || !s.slides) return s;
+          if (fromPos === toPos) return s;
+          return {
+            ...s,
+            slides: reorderSlides(s.slides, fromPos, toPos),
+            updatedAt: Date.now(),
+          };
+        })
+      );
+      showToast(`Đã chuyển trang ${fromPos + 1} đến vị trí ${toPos + 1}.`);
+    },
+    [showToast]
+  );
+
+  const handleExportSermonPptx = useCallback(
+    async (sermon: Sermon) => {
+      showToast('Đang tạo file PowerPoint (.pptx)...');
+      try {
+        const themeMeta = getWorkspaceThemeMeta(workspaceTheme);
+        const fileName = await exportSermonToPptx(sermon, {
+          customMediaUrls,
+          defaultBgHex: themeMeta.swatch.card,
+          isDarkTheme: themeMeta.isDark,
+        });
+        showToast(`Đã xuất: ${fileName}`);
+      } catch (err) {
+        showToast(
+          err instanceof Error
+            ? `Không thể xuất PowerPoint: ${err.message}`
+            : 'Không thể xuất file PowerPoint.'
+        );
+      }
+    },
+    [workspaceTheme, customMediaUrls, showToast]
+  );
+
+  const handleExportHymnPptx = useCallback(
+    async (hymn: Hymn) => {
+      showToast('Đang tạo file PowerPoint Thánh ca (.pptx)...');
+      try {
+        const backdrop = getBackdropById(hymn.defaultBackdropId ?? 'worship-light');
+        const fileName = await exportHymnToPptx(hymn, backdrop);
+        showToast(`Đã xuất: ${fileName}`);
+      } catch (err) {
+        showToast(
+          err instanceof Error
+            ? `Không thể xuất PowerPoint: ${err.message}`
+            : 'Không thể xuất file PowerPoint.'
+        );
+      }
+    },
+    [showToast]
   );
 
   const handleReplaceSlideBackground = useCallback(
@@ -657,6 +853,167 @@ export default function App() {
     [activeSermonId, deckSermonId, showToast]
   );
 
+  const handleCreateFolder = useCallback(
+    (name: string, color: string): SermonFolder => {
+      const now = Date.now();
+      const created: SermonFolder = {
+        id: `folder-${now}-${Math.random().toString(36).slice(2, 6)}`,
+        name,
+        color,
+        createdAt: now,
+        updatedAt: now,
+      };
+      setFolders((prev) => [...prev, created]);
+      showToast(`Đã tạo thư mục "${name}".`);
+      return created;
+    },
+    [showToast]
+  );
+
+  const handleRenameFolder = useCallback(
+    (id: string, name: string) => {
+      setFolders((prev) =>
+        prev.map((f) => (f.id === id ? { ...f, name, updatedAt: Date.now() } : f))
+      );
+      showToast(`Đã đổi tên thư mục thành "${name}".`);
+    },
+    [showToast]
+  );
+
+  const handleDeleteFolder = useCallback(
+    (id: string) => {
+      setFolders((prev) => prev.filter((f) => f.id !== id));
+      setSermons((prev) =>
+        prev.map((s) => (s.folderId === id ? { ...s, folderId: undefined } : s))
+      );
+      showToast('Đã xóa thư mục (các bài giảng được giữ ở Chưa phân loại).');
+    },
+    [showToast]
+  );
+
+  const handleCreateSermonDraft = useCallback(
+    (folderId?: string): Sermon => {
+      const now = Date.now();
+      const created: Sermon = {
+        id: `sermon-${now}-${Math.random().toString(36).slice(2, 6)}`,
+        folderId,
+        title: 'Bài giảng mới',
+        speaker: '',
+        date: new Date().toISOString().slice(0, 10),
+        mainReference: '',
+        summary: '',
+        content: '',
+        updatedAt: now,
+      };
+      setSermons((prev) => [created, ...prev]);
+      setActiveSermonId(created.id);
+      return created;
+    },
+    []
+  );
+
+  const handleUpdateSermonFields = useCallback((id: string, patch: Partial<Sermon>) => {
+    setSermons((prev) =>
+      prev.map((s) =>
+        s.id === id ? { ...s, ...patch, id: s.id, updatedAt: Date.now() } : s
+      )
+    );
+  }, []);
+
+  const handlePickLocalFolder = useCallback(async () => {
+    try {
+      const handle = await pickLocalDirectory();
+      await saveDirectoryHandle(handle);
+      setLocalDirHandle(handle);
+      setLocalPermission('granted');
+      setIsSyncingLocal(true);
+      const { filesWritten } = await syncWorkspaceToDirectory(handle, folders, sermons);
+      setLastSavedLocalAt(Date.now());
+      showToast(`Đã liên kết "${handle.name}" và lưu ${filesWritten} tệp.`);
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return;
+      showToast(
+        err instanceof Error
+          ? err.message
+          : 'Không thể mở thư mục trên máy tính.'
+      );
+    } finally {
+      setIsSyncingLocal(false);
+    }
+  }, [folders, sermons, showToast]);
+
+  const handleSyncToLocalFolder = useCallback(async () => {
+    if (!localDirHandle) return;
+    try {
+      setIsSyncingLocal(true);
+      const { filesWritten, folderCount } = await syncWorkspaceToDirectory(
+        localDirHandle,
+        folders,
+        sermons
+      );
+      setLocalPermission('granted');
+      setLastSavedLocalAt(Date.now());
+      showToast(`Đã lưu ${filesWritten} tệp vào ${folderCount} thư mục trên máy.`);
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : 'Không thể lưu vào thư mục trên máy.'
+      );
+    } finally {
+      setIsSyncingLocal(false);
+    }
+  }, [localDirHandle, folders, sermons, showToast]);
+
+  const handleLoadFromLocalFolder = useCallback(async () => {
+    if (!localDirHandle) return;
+    try {
+      setIsSyncingLocal(true);
+      const result = await readWorkspaceFromDirectory(localDirHandle);
+      setLocalPermission('granted');
+      if (result.folders.length > 0) setFolders(result.folders);
+      if (result.sermons.length > 0) {
+        setSermons(result.sermons);
+        setActiveSermonId(result.sermons[0].id);
+      }
+      showToast(
+        `Đã đọc ${result.sermons.length} bài viết từ "${localDirHandle.name}".`
+      );
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : 'Không thể đọc thư mục trên máy.'
+      );
+    } finally {
+      setIsSyncingLocal(false);
+    }
+  }, [localDirHandle, showToast]);
+
+  const handleDisconnectLocalFolder = useCallback(async () => {
+    await clearDirectoryHandle();
+    setLocalDirHandle(null);
+    setLocalPermission('none');
+    setLastSavedLocalAt(null);
+    showToast('Đã ngắt liên kết thư mục trên máy.');
+  }, [showToast]);
+
+  const handleImportFallbackBundle = useCallback(
+    (importedFolders: SermonFolder[], importedSermons: Sermon[]) => {
+      if (importedFolders.length > 0) {
+        setFolders((prev) => {
+          const seen = new Set(prev.map((f) => f.id));
+          return [...prev, ...importedFolders.filter((f) => !seen.has(f.id))];
+        });
+      }
+      if (importedSermons.length > 0) {
+        setSermons((prev) => {
+          const seen = new Set(prev.map((s) => s.id));
+          return [...importedSermons.filter((s) => !seen.has(s.id)), ...prev];
+        });
+        setActiveSermonId(importedSermons[0].id);
+      }
+      showToast(`Đã nhập ${importedSermons.length} bài viết từ tệp.`);
+    },
+    [showToast]
+  );
+
   const handleAddToQueue = useCallback(
     (ref: ParsedReference, note?: string) => {
       setQueue((prev) => [
@@ -742,22 +1099,69 @@ export default function App() {
     externalUrlsCount: customBackdrops.filter((b) => b.source === 'url').length,
   };
 
-  const activeProjectionLabel = projectionOpen
-    ? projectedPassage?.reference.canonicalLabel ?? requestedLabel
-    : null;
+  const activeProjectionLabel = dualScreen.isConnected
+    ? dualScreen.projectorState.payload.kind === 'bible'
+      ? dualScreen.projectorState.payload.canonicalLabel
+      : null
+    : projectionOpen
+      ? projectedPassage?.reference.canonicalLabel ?? requestedLabel
+      : null;
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F7F6F2] dark:bg-[#0D1016] text-[#1C1D20] dark:text-[#F1EFE9]">
+    <div className="min-h-screen flex flex-col bg-[var(--app-bg)] text-[var(--app-text)]">
       <TopBar
         activeTab={activeTab}
+        brandTitle={resolveEffectiveBrandTitle(settings.idleScreen)}
+        workspaceTheme={workspaceTheme}
+        onSelectTheme={setWorkspaceTheme}
         onSelectTab={setActiveTab}
         onProjectNow={handleProjectNow}
         backupStats={backupStats}
         onExportBackup={handleExportBackup}
         onImportBackup={handleImportBackup}
+        dualScreen={{
+          isConnected: dualScreen.isConnected,
+          isElectron: dualScreen.isElectron,
+          hasSecondaryDisplay: dualScreen.hasSecondaryDisplay,
+          directExtendReady: Boolean(dualScreen.secondaryScreen),
+          onOpenElectron: () => void dualScreen.openProjector(),
+          onWebLinkClick: (skipWebOpen) =>
+            void dualScreen.openProjector({ skipWebOpen }),
+        }}
       />
 
-      <main className="flex-1">
+      <main className={`flex-1 ${dualScreen.isConnected ? 'pb-24' : ''}`}>
+        {activeTab === 'folders' && (
+          <FolderWorkspace
+            folders={folders}
+            sermons={sermons}
+            linkedFolderName={localDirHandle?.name ?? null}
+            localPermission={localPermission}
+            autoSaveLocal={autoSaveLocal}
+            lastSavedAt={lastSavedLocalAt}
+            isSyncingLocal={isSyncingLocal}
+            onCreateFolder={handleCreateFolder}
+            onRenameFolder={handleRenameFolder}
+            onDeleteFolder={handleDeleteFolder}
+            onCreateSermonDraft={handleCreateSermonDraft}
+            onUpdateSermon={handleUpdateSermonFields}
+            onDeleteSermon={handleDeleteSermon}
+            onOpenInSermonStudio={(sermonId) => {
+              setActiveSermonId(sermonId);
+              setActiveTab('sermons');
+            }}
+            onExportPptx={(sermon) => void handleExportSermonPptx(sermon)}
+            onProjectReference={(ref, ctx) => void openProjectionForRef(ref, ctx)}
+            onPickLocalFolder={() => void handlePickLocalFolder()}
+            onSyncToLocalFolder={() => void handleSyncToLocalFolder()}
+            onLoadFromLocalFolder={() => void handleLoadFromLocalFolder()}
+            onDisconnectLocalFolder={() => void handleDisconnectLocalFolder()}
+            onToggleAutoSaveLocal={setAutoSaveLocal}
+            onImportFallbackBundle={handleImportFallbackBundle}
+            onNotify={showToast}
+          />
+        )}
+
         {activeTab === 'sermons' && (
           <SermonStudio
             sermons={sermons}
@@ -766,15 +1170,14 @@ export default function App() {
             workspaceTheme={workspaceTheme}
             translation={translation}
             onChangeTranslation={handleChangeTranslation}
-            onToggleTheme={() =>
-              setWorkspaceTheme((t) => (t === 'dark' ? 'light' : 'dark'))
-            }
+            onSelectTheme={setWorkspaceTheme}
             onSelectSermon={setActiveSermonId}
             onNewSermon={() => {
               setEditingSermon(null);
               setEditorOpen(true);
             }}
             onImportPptx={() => setPptxImportOpen(true)}
+            onExportPptx={(sermon) => void handleExportSermonPptx(sermon)}
             onPresentDeck={handlePresentDeck}
             onUpdateSlideStyle={handleUpdateSlideStyle}
             onUpdateSlideContent={handleUpdateSlideContent}
@@ -782,6 +1185,7 @@ export default function App() {
             onDuplicateSlide={handleDuplicateSlide}
             onDeleteSlide={handleDeleteSlide}
             onMoveSlide={handleMoveSlide}
+            onReorderSlide={handleReorderSlide}
             onApplySlideStyleAll={handleApplySlideStyleAll}
             onResetSlideStyle={handleResetSlideStyle}
             onReplaceSlideBackground={handleReplaceSlideBackground}
@@ -820,6 +1224,7 @@ export default function App() {
             onDeleteHymn={handleDeleteHymn}
             onChangeBackdrop={handleChangeHymnBackdrop}
             onPresentHymn={handlePresentHymn}
+            onExportHymnPptx={(hymn) => void handleExportHymnPptx(hymn)}
             onProjectReference={(ref) => void openProjectionForRef(ref, [])}
           />
         )}
@@ -844,14 +1249,24 @@ export default function App() {
             settings={settings}
             workspaceTheme={workspaceTheme}
             translation={translation}
+            dualScreenMode={dualScreen.dualScreenMode}
+            hasSecondaryDisplay={dualScreen.hasSecondaryDisplay}
+            isElectron={dualScreen.isElectron}
+            supportsWebExtend={dualScreen.supportsWebExtend}
+            extendPermission={dualScreen.extendPermission}
+            onEnableWebExtend={() => void dualScreen.enableWebExtend()}
+            onChangeDualScreenMode={dualScreen.setDualScreenMode}
             onChangeTranslation={handleChangeTranslation}
             onUpdateSettings={handleUpdateSettings}
-            onToggleWorkspaceTheme={() =>
-              setWorkspaceTheme((t) => (t === 'dark' ? 'light' : 'dark'))
-            }
+            onSelectWorkspaceTheme={setWorkspaceTheme}
             onPreviewLive={() => {
               const jn = parseBibleReference('Giăng 3:16');
               if (jn) void openProjectionForRef(jn, []);
+            }}
+            onShowIdleOnScreen2={() => {
+              dualScreen.clearProjector();
+              dualScreen.ensureProjectorOpen();
+              showToast('Đã mở màn chờ trên màn chiếu 2.');
             }}
             onNotify={showToast}
           />
@@ -964,11 +1379,42 @@ export default function App() {
         />
       )}
 
+      {dualScreen.isConnected && !projectionOpen && !deckOpen && (
+        <DualScreenBar
+          state={dualScreen.projectorState}
+          totalSteps={dualScreen.totalSteps}
+          canMoveToSecondary={
+            dualScreen.isElectron
+              ? dualScreen.hasSecondaryDisplay
+              : dualScreen.supportsWebExtend
+          }
+          onMoveToSecondary={() => void dualScreen.moveProjectorToSecondary()}
+          onStep={dualScreen.stepSlide}
+          onToggleHideText={dualScreen.toggleHideText}
+          onToggleBlackout={dualScreen.toggleBlackout}
+          onToggleWhiteout={dualScreen.toggleWhiteout}
+          onClear={dualScreen.clearProjector}
+          onZoomChange={(nextScale) =>
+            dualScreen.setProjectorZoom(nextScale, (scale) =>
+              handleUpdateSettings({ fontScale: scale })
+            )
+          }
+          onUpdateSettings={handleUpdateSettings}
+          onUpdateBiblePayload={dualScreen.updateBiblePayload}
+          onResetBibleText={dualScreen.resetBiblePayload}
+          onClose={() => void dualScreen.closeProjector()}
+        />
+      )}
+
+      <SelectionCopyBar />
+
       {toast && (
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-5 right-5 z-40 px-4 py-2.5 text-sm font-medium rounded-lg bg-[#1C1D20] text-[#F7F6F2] dark:bg-[#F4F1EA] dark:text-[#0D1016] shadow-xl animate-projection-in"
+          className={`fixed right-5 z-50 px-4 py-2.5 text-[13px] font-medium rounded-xl bg-[#1D1D1F]/90 text-white dark:bg-[#F5F5F7]/92 dark:text-[#1D1D1F] backdrop-blur-xl shadow-[0_8px_24px_rgba(0,0,0,0.18)] border border-white/10 dark:border-black/10 animate-projection-in ${
+            dualScreen.isConnected ? 'bottom-24' : 'bottom-5'
+          }`}
         >
           {toast}
         </div>

@@ -152,6 +152,64 @@ export function stepFontScale(current: number, direction: 'in' | 'out'): number 
   return clampFontScale(next);
 }
 
+export const BIBLE_REF_SCALE_MIN = 0.6;
+export const BIBLE_REF_SCALE_MAX = 1.8;
+
+export function clampBibleRefScale(value?: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return 1;
+  return Math.min(
+    BIBLE_REF_SCALE_MAX,
+    Math.max(BIBLE_REF_SCALE_MIN, Math.round(value * 100) / 100)
+  );
+}
+
+/**
+ * Fluid CSS font-size for the Bible reference title when projecting Scripture.
+ * Scales smoothly from compact viewports to sanctuary projectors and follows
+ * operator zoom gently so the address stays bold and readable from afar.
+ */
+export function computeBibleRefFontSize(
+  fontScale: number,
+  refScaleOverride = 1
+): string {
+  const safe = clampFontScale(fontScale);
+  const custom = clampBibleRefScale(refScaleOverride);
+  const refScale = Math.min(1.55, Math.max(0.85, 1 + (safe - 1) * 0.45)) * custom;
+  const minRem = (1.75 * refScale).toFixed(2);
+  const vw = (2.6 * refScale).toFixed(2);
+  const maxRem = (3.4 * refScale).toFixed(2);
+  return `clamp(${minRem}rem, ${vw}vw + 0.9rem, ${maxRem}rem)`;
+}
+
+export const BIBLE_PADDING_X_MIN = 0;
+export const BIBLE_PADDING_X_MAX = 12;
+
+export function clampBiblePaddingX(value?: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return 4;
+  return Math.min(
+    BIBLE_PADDING_X_MAX,
+    Math.max(BIBLE_PADDING_X_MIN, Math.round(value * 2) / 2)
+  );
+}
+
+export function resolveBibleWidthClass(width?: SlideContentWidth): string {
+  if (width === 'full') return 'max-w-none';
+  if (width === 'wide') return 'max-w-[94vw]';
+  return 'max-w-[1160px]';
+}
+
+export function resolveBiblePaddingPercent(
+  width?: SlideContentWidth,
+  paddingX?: number
+): number {
+  if (typeof paddingX === 'number' && Number.isFinite(paddingX)) {
+    return clampBiblePaddingX(paddingX);
+  }
+  if (width === 'full') return 1.5;
+  if (width === 'wide') return 3.5;
+  return 6;
+}
+
 export function sanitizeHexColor(raw?: string | null): string | undefined {
   if (!raw) return undefined;
   const cleaned = raw.trim().replace(/^#/, '');

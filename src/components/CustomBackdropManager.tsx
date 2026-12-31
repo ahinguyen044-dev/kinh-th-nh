@@ -82,12 +82,12 @@ export function CustomBackdropManager({
       }}
       onDragLeave={() => setDragOver(false)}
       onDrop={handleDrop}
-      className={`space-y-3 rounded-xl border transition-colors ${
+      className={`space-y-3 rounded-[14px] border transition-colors ${
         dragOver
-          ? 'border-[#9A7422] bg-[#9A7422]/8 dark:border-[#D4AE58] dark:bg-[#D4AE58]/10'
+          ? 'border-[#007AFF] bg-[#007AFF]/[0.08] dark:border-[#0A84FF] dark:bg-[#0A84FF]/[0.12]'
           : isCompact
-            ? 'border-white/12 bg-white/4 p-2.5'
-            : 'border-[#E5E2D9] dark:border-[#1E2430] bg-[#FDFCF9] dark:bg-[#12161F] p-4'
+            ? 'border-white/[0.12] bg-white/[0.05] p-2.5'
+            : 'border-black/[0.07] dark:border-white/[0.08] bg-[#F5F5F7]/70 dark:bg-[#1C1C1E]/65 p-4'
       }`}
     >
       <input
@@ -108,13 +108,13 @@ export function CustomBackdropManager({
             className={`font-semibold ${
               isCompact
                 ? 'text-[11px] uppercase tracking-wider text-stone-300'
-                : 'text-sm text-[#1C1D20] dark:text-[#F4F1EA]'
+                : 'text-sm text-[#1D1D1F] dark:text-[#F5F5F7]'
             }`}
           >
             Hình nền của tôi ({customOptions.length})
           </h3>
           {!isCompact && (
-            <p className="text-xs text-[#62666D] dark:text-[#98A0AE] mt-0.5">
+            <p className="text-xs text-[#6E6E73] dark:text-[#A1A1A6] mt-0.5">
               Tải nhiều ảnh từ máy, kéo &amp; thả vào khung này, hoặc thêm từ đường dẫn ảnh (https://).
             </p>
           )}
@@ -125,10 +125,10 @@ export function CustomBackdropManager({
             type="button"
             disabled={busy}
             onClick={() => fileInputRef.current?.click()}
-            className={`inline-flex items-center gap-1.5 rounded-lg font-medium transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50 ${
+            className={`inline-flex items-center gap-1.5 rounded-[9px] font-medium transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50 ${
               isCompact
                 ? 'h-7 px-2 text-[11px] border border-white/15 bg-white/10 text-stone-100 hover:bg-white/20'
-                : 'h-8 px-3 text-xs bg-[#1C1D20] text-[#F7F6F2] hover:bg-[#31333A] dark:bg-[#D4AE58] dark:text-[#0D1016] dark:hover:bg-[#E0BE70]'
+                : 'h-8 px-3 text-xs bg-[#007AFF] text-white hover:bg-[#0066D6] dark:bg-[#0A84FF] dark:hover:bg-[#409CFF]'
             }`}
           >
             <Upload className="w-3.5 h-3.5" aria-hidden="true" />
@@ -141,10 +141,10 @@ export function CustomBackdropManager({
               setUrlOpen((v) => !v);
               setError('');
             }}
-            className={`inline-flex items-center gap-1.5 rounded-lg border font-medium transition-colors cursor-pointer whitespace-nowrap ${
+            className={`inline-flex items-center gap-1.5 rounded-[9px] border font-medium transition-colors cursor-pointer whitespace-nowrap ${
               isCompact
                 ? 'h-7 px-2 text-[11px] border-white/15 bg-white/5 text-stone-200 hover:bg-white/15'
-                : 'h-8 px-3 text-xs border-[#D4CFC2] dark:border-[#2C3546] text-[#1C1D20] dark:text-[#F4F1EA] hover:bg-[#EFECE4] dark:hover:bg-[#1E2532]'
+                : 'h-8 px-3 text-xs border-black/[0.09] dark:border-white/[0.12] bg-white dark:bg-[#3A3A3C]/60 text-[#1D1D1F] dark:text-[#F5F5F7] hover:bg-black/[0.04] dark:hover:bg-white/[0.12]'
             }`}
           >
             <Link2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -163,10 +163,10 @@ export function CustomBackdropManager({
               onChange={(e) => setUrlInput(e.target.value)}
               placeholder="https://example.com/anh-nen.jpg"
               aria-label="Đường dẫn ảnh nền từ internet"
-              className={`h-8 px-2.5 text-xs rounded-lg border outline-none ${
+              className={`h-8 px-2.5 text-xs rounded-[8px] border outline-none ${
                 isCompact
-                  ? 'border-white/20 bg-black/40 text-white placeholder:text-stone-400 focus:border-amber-400'
-                  : 'border-[#D4CFC2] dark:border-[#2C3546] bg-white dark:bg-[#0D1016] text-[#1C1D20] dark:text-[#F4F1EA] focus:border-[#9A7422] dark:focus:border-[#D4AE58]'
+                  ? 'border-white/20 bg-black/40 text-white placeholder:text-stone-400 focus:border-[#0A84FF]'
+                  : 'border-black/[0.09] dark:border-white/[0.12] bg-white dark:bg-[#1C1C1E] text-[#1D1D1F] dark:text-[#F5F5F7] focus:border-[#007AFF] dark:focus:border-[#0A84FF]'
               }`}
             />
             <input
@@ -175,15 +175,15 @@ export function CustomBackdropManager({
               onChange={(e) => setLabelInput(e.target.value)}
               placeholder="Tên gợi nhớ (tùy chọn)"
               aria-label="Tên gợi nhớ cho ảnh nền"
-              className={`h-8 px-2.5 text-xs rounded-lg border outline-none ${
+              className={`h-8 px-2.5 text-xs rounded-[8px] border outline-none ${
                 isCompact
-                  ? 'border-white/20 bg-black/40 text-white placeholder:text-stone-400 focus:border-amber-400'
-                  : 'border-[#D4CFC2] dark:border-[#2C3546] bg-white dark:bg-[#0D1016] text-[#1C1D20] dark:text-[#F4F1EA] focus:border-[#9A7422] dark:focus:border-[#D4AE58]'
+                  ? 'border-white/20 bg-black/40 text-white placeholder:text-stone-400 focus:border-[#0A84FF]'
+                  : 'border-black/[0.09] dark:border-white/[0.12] bg-white dark:bg-[#1C1C1E] text-[#1D1D1F] dark:text-[#F5F5F7] focus:border-[#007AFF] dark:focus:border-[#0A84FF]'
               }`}
             />
             <button
               type="submit"
-              className="h-8 px-3 rounded-lg text-xs font-medium bg-amber-500 text-stone-950 hover:bg-amber-400 cursor-pointer whitespace-nowrap"
+              className="h-8 px-3 rounded-[8px] text-xs font-medium bg-[#007AFF] text-white hover:bg-[#0066D6] dark:bg-[#0A84FF] dark:hover:bg-[#409CFF] cursor-pointer whitespace-nowrap"
             >
               Lưu ảnh
             </button>
@@ -201,10 +201,10 @@ export function CustomBackdropManager({
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
-          className={`w-full flex items-center justify-center gap-2 rounded-lg border border-dashed py-4 text-xs transition-colors cursor-pointer ${
+          className={`w-full flex items-center justify-center gap-2 rounded-[10px] border border-dashed py-4 text-xs transition-colors cursor-pointer ${
             isCompact
-              ? 'border-white/20 text-stone-400 hover:border-amber-400/70 hover:text-stone-200'
-              : 'border-[#D4CFC2] dark:border-[#2C3546] text-[#62666D] dark:text-[#98A0AE] hover:border-[#9A7422] dark:hover:border-[#D4AE58] hover:text-[#1C1D20] dark:hover:text-[#F4F1EA]'
+              ? 'border-white/20 text-stone-400 hover:border-[#0A84FF]/70 hover:text-stone-200'
+              : 'border-black/[0.14] dark:border-white/[0.16] text-[#6E6E73] dark:text-[#A1A1A6] hover:border-[#007AFF] dark:hover:border-[#0A84FF] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7]'
           }`}
         >
           <ImagePlus className="w-4 h-4" aria-hidden="true" />
@@ -227,11 +227,11 @@ export function CustomBackdropManager({
                   isCompact ? 'h-12 w-24 shrink-0' : 'aspect-video'
                 } ${
                   active
-                    ? 'border-[#9A7422] dark:border-[#D4AE58] ring-2 ring-[#9A7422]/40 dark:ring-[#D4AE58]/40'
+                    ? 'border-[#007AFF] dark:border-[#0A84FF] ring-2 ring-[#007AFF]/35 dark:ring-[#0A84FF]/40'
                     : isCompact
-                      ? 'border-white/20 hover:border-amber-400'
-                      : 'border-[#DCD8CD] dark:border-[#242C3B] hover:border-[#9A7422]/60'
-                } bg-[#12161E]`}
+                      ? 'border-white/20 hover:border-[#0A84FF]'
+                      : 'border-black/[0.08] dark:border-white/[0.12] hover:border-[#007AFF]/60'
+                } bg-[#1C1C1E]`}
               >
                 <button
                   type="button"

@@ -159,22 +159,22 @@ export function PptxImportModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="pptx-import-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-xs p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-sm p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-2xl max-h-[88vh] flex flex-col rounded-2xl bg-[#FDFCF9] dark:bg-[#12161F] border border-[#E5E2D9] dark:border-[#242C3B] shadow-2xl overflow-hidden">
+      <div className="w-full max-w-2xl max-h-[88vh] flex flex-col rounded-[18px] bg-white/95 dark:bg-[#2C2C2E]/95 backdrop-blur-2xl border border-black/[0.09] dark:border-white/[0.12] shadow-2xl overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[#ECE8DE] dark:border-[#1E2430] shrink-0">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-black/[0.07] dark:border-white/[0.08] shrink-0">
           <div>
             <h2
               id="pptx-import-title"
-              className="font-serif text-xl font-semibold text-[#1C1D20] dark:text-[#F4F1EA]"
+              className="font-serif text-xl font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]"
             >
               Nhập bài giảng từ PowerPoint
             </h2>
-            <p className="mt-0.5 text-xs text-[#62666D] dark:text-[#98A0AE]">
+            <p className="mt-0.5 text-xs text-[#6E6E73] dark:text-[#A1A1A6]">
               Tự động tách trang chiếu và liên kết mọi địa chỉ Kinh Thánh tiếng Việt &amp; Ê-đê.
             </p>
           </div>
@@ -182,7 +182,7 @@ export function PptxImportModal({
             type="button"
             onClick={onClose}
             aria-label="Đóng"
-            className="p-2 rounded-lg text-[#62666D] dark:text-[#98A0AE] hover:bg-[#EFECE4] dark:hover:bg-[#1D2432] cursor-pointer"
+            className="p-1.5 rounded-full text-[#6E6E73] dark:text-[#A1A1A6] hover:bg-black/[0.06] dark:hover:bg-white/[0.10] cursor-pointer"
           >
             <X className="w-5 h-5" aria-hidden="true" />
           </button>
@@ -207,10 +207,10 @@ export function PptxImportModal({
                   inputRef.current?.click();
                 }
               }}
-              className={`rounded-xl border-2 border-dashed px-6 py-14 text-center transition-colors cursor-pointer ${
+              className={`rounded-[14px] border-2 border-dashed px-6 py-14 text-center transition-colors cursor-pointer ${
                 dragging
-                  ? 'border-[#9A7422] bg-[#9A7422]/8 dark:border-[#D4AE58] dark:bg-[#D4AE58]/10'
-                  : 'border-[#D5D1C6] dark:border-[#2B3445] hover:border-[#9A7422]/70 dark:hover:border-[#D4AE58]/70 bg-[#F7F6F2]/70 dark:bg-[#0E1219]'
+                  ? 'border-[#007AFF] bg-[#007AFF]/[0.08] dark:border-[#0A84FF] dark:bg-[#0A84FF]/[0.12]'
+                  : 'border-black/[0.12] dark:border-white/[0.14] hover:border-[#007AFF]/70 dark:hover:border-[#0A84FF]/70 bg-[#F5F5F7]/70 dark:bg-[#1C1C1E]/65'
               }`}
             >
               <input
@@ -221,39 +221,39 @@ export function PptxImportModal({
                 className="hidden"
                 data-testid="pptx-file-input"
               />
-              <div className="mx-auto w-12 h-12 rounded-xl bg-[#EAE6DC] dark:bg-[#1B2331] flex items-center justify-center mb-4">
+              <div className="mx-auto w-12 h-12 rounded-[12px] bg-[#007AFF]/[0.11] dark:bg-[#0A84FF]/[0.18] flex items-center justify-center mb-4">
                 {parsing ? (
-                  <Upload className="w-5 h-5 text-[#8C6719] dark:text-[#DFBE6F] animate-pulse" aria-hidden="true" />
+                  <Upload className="w-5 h-5 text-[#007AFF] dark:text-[#0A84FF] animate-pulse" aria-hidden="true" />
                 ) : (
-                  <FileUp className="w-5 h-5 text-[#8C6719] dark:text-[#DFBE6F]" aria-hidden="true" />
+                  <FileUp className="w-5 h-5 text-[#007AFF] dark:text-[#0A84FF]" aria-hidden="true" />
                 )}
               </div>
-              <p className="font-serif text-base font-semibold text-[#1C1D20] dark:text-[#F4F1EA]">
+              <p className="font-serif text-base font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
                 {parsing
                   ? 'Đang đọc và dò tìm địa chỉ Kinh Thánh...'
                   : 'Kéo thả tệp .pptx vào đây hoặc bấm để chọn tệp'}
               </p>
-              <p className="mt-1.5 text-xs text-[#62666D] dark:text-[#98A0AE]">
+              <p className="mt-1.5 text-xs text-[#6E6E73] dark:text-[#A1A1A6]">
                 Hỗ trợ tệp PowerPoint (.pptx) tối đa 40 MB. Tệp được xử lý trực tiếp trên máy của bạn.
               </p>
             </div>
           ) : (
             <div className="space-y-5">
               {/* Quiet metadata summary */}
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#ECE8DE] dark:border-[#1E2430] text-xs text-[#62666D] dark:text-[#98A0AE]">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-black/[0.07] dark:border-white/[0.08] text-xs text-[#6E6E73] dark:text-[#A1A1A6]">
                 <span>
                   {deck.fileName} ·{' '}
-                  <strong className="text-[#1C1D20] dark:text-[#F4F1EA] font-medium">
+                  <strong className="text-[#1D1D1F] dark:text-[#F5F5F7] font-medium">
                     {deck.slides.length} trang
                   </strong>{' '}
                   ·{' '}
-                  <strong className="text-[#8C6719] dark:text-[#DFBE6F] font-medium">
+                  <strong className="text-[#007AFF] dark:text-[#0A84FF] font-medium">
                     {deck.uniqueReferences.length} địa chỉ Kinh Thánh
                   </strong>
                   {deck.mediaAssets.length > 0 && (
                     <>
                       {' · '}
-                      <strong className="text-[#1C1D20] dark:text-[#F4F1EA] font-medium">
+                      <strong className="text-[#1D1D1F] dark:text-[#F5F5F7] font-medium">
                         {deck.mediaAssets.length} hình ảnh
                       </strong>
                     </>
@@ -265,7 +265,7 @@ export function PptxImportModal({
                     setDeck(null);
                     setError('');
                   }}
-                  className="text-xs font-medium text-[#8C6719] dark:text-[#DFBE6F] hover:underline cursor-pointer"
+                  className="text-xs font-medium text-[#007AFF] dark:text-[#0A84FF] hover:underline cursor-pointer"
                 >
                   Chọn tệp khác
                 </button>
@@ -276,7 +276,7 @@ export function PptxImportModal({
                 <div className="space-y-1.5">
                   <label
                     htmlFor="pptx-deck-title"
-                    className="block text-xs font-semibold text-[#5A5E66] dark:text-[#98A0AE]"
+                    className="block text-xs font-semibold text-[#6E6E73] dark:text-[#A1A1A6]"
                   >
                     Tên bài giảng
                   </label>
@@ -285,13 +285,13 @@ export function PptxImportModal({
                     type="text"
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
-                    className="w-full px-3.5 py-2 text-sm rounded-lg bg-white dark:bg-[#0D1016] border border-[#D8D4C9] dark:border-[#2B3445] text-[#1C1D20] dark:text-[#F4F1EA] outline-none"
+                    className="w-full px-3.5 py-2 text-sm rounded-[10px] bg-black/[0.04] dark:bg-white/[0.07] border border-black/[0.08] dark:border-white/[0.10] text-[#1D1D1F] dark:text-[#F5F5F7] focus:border-[#007AFF] dark:focus:border-[#0A84FF] outline-none"
                   />
                 </div>
                 <div className="space-y-1.5">
                   <label
                     htmlFor="pptx-deck-speaker"
-                    className="block text-xs font-semibold text-[#5A5E66] dark:text-[#98A0AE]"
+                    className="block text-xs font-semibold text-[#6E6E73] dark:text-[#A1A1A6]"
                   >
                     Diễn giả
                   </label>
@@ -300,17 +300,17 @@ export function PptxImportModal({
                     type="text"
                     value={speaker}
                     onChange={(e) => setSpeaker(e.target.value)}
-                    className="w-full px-3.5 py-2 text-sm rounded-lg bg-white dark:bg-[#0D1016] border border-[#D8D4C9] dark:border-[#2B3445] text-[#1C1D20] dark:text-[#F4F1EA] outline-none"
+                    className="w-full px-3.5 py-2 text-sm rounded-[10px] bg-black/[0.04] dark:bg-white/[0.07] border border-black/[0.08] dark:border-white/[0.10] text-[#1D1D1F] dark:text-[#F5F5F7] focus:border-[#007AFF] dark:focus:border-[#0A84FF] outline-none"
                   />
                 </div>
               </div>
 
               {/* Slide list preview */}
               <div className="space-y-2">
-                <h3 className="text-xs font-semibold text-[#5A5E66] dark:text-[#98A0AE]">
+                <h3 className="text-xs font-semibold text-[#6E6E73] dark:text-[#A1A1A6]">
                   Xem trước các trang đã nhận diện
                 </h3>
-                <ol className="divide-y divide-[#ECE8DE] dark:divide-[#1E2430] border-t border-b border-[#ECE8DE] dark:border-[#1E2430] max-h-[290px] overflow-y-auto pr-1">
+                <ol className="divide-y divide-black/[0.06] dark:divide-white/[0.07] border-t border-b border-black/[0.07] dark:border-white/[0.08] max-h-[290px] overflow-y-auto pr-1">
                   {deck.slides.map((slide) => {
                     const bgUrl = slide.style?.backgroundMediaId
                       ? previewUrls[slide.style.backgroundMediaId]
@@ -322,12 +322,12 @@ export function PptxImportModal({
                     );
                     return (
                       <li key={slide.index} className="py-3 flex items-start gap-3">
-                        <span className="font-mono text-xs tabular-nums text-[#888C96] pt-1 w-6 shrink-0 text-right">
+                        <span className="font-mono text-xs tabular-nums text-[#86868B] dark:text-[#8E8E93] pt-1 w-6 shrink-0 text-right">
                           {String(slide.index).padStart(2, '0')}
                         </span>
                         {hasBg && (
                           <div
-                            className="relative h-9 w-16 shrink-0 overflow-hidden rounded-md border border-[#DCD8CD] dark:border-[#2B3445]"
+                            className="relative h-9 w-16 shrink-0 overflow-hidden rounded-md border border-black/[0.09] dark:border-white/[0.12]"
                             style={{
                               backgroundColor: slide.style?.backgroundColor,
                               backgroundImage: slide.style?.backgroundGradient,
@@ -343,16 +343,16 @@ export function PptxImportModal({
                           </div>
                         )}
                         <div className="min-w-0 flex-1 space-y-1">
-                          <p className="font-serif text-sm font-semibold text-[#1C1D20] dark:text-[#F4F1EA] leading-snug">
+                          <p className="font-serif text-sm font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] leading-snug">
                             {slide.title}
                           </p>
                           {slide.body[0] && (
-                            <p className="text-xs text-[#62666D] dark:text-[#98A0AE] line-clamp-1">
+                            <p className="text-xs text-[#6E6E73] dark:text-[#A1A1A6] line-clamp-1">
                               {slide.body[0]}
                             </p>
                           )}
                           {slide.references.length > 0 && (
-                            <p className="text-xs font-medium text-[#8C6719] dark:text-[#DFBE6F]">
+                            <p className="text-xs font-medium text-[#007AFF] dark:text-[#0A84FF]">
                               {slide.references.map(formatRefLabel).join(' · ')}
                             </p>
                           )}
@@ -373,11 +373,11 @@ export function PptxImportModal({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-[#ECE8DE] dark:border-[#1E2430] shrink-0">
+        <div className="flex items-center justify-end gap-2.5 px-6 py-4 border-t border-black/[0.07] dark:border-white/[0.08] shrink-0">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-sm font-medium rounded-lg text-[#4A4E57] dark:text-[#B8C0CC] hover:bg-[#EFECE4] dark:hover:bg-[#1D2432] cursor-pointer"
+            className="px-4 py-2 text-sm font-medium rounded-[9px] text-[#6E6E73] dark:text-[#A1A1A6] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] cursor-pointer"
           >
             Hủy
           </button>
@@ -385,7 +385,7 @@ export function PptxImportModal({
             type="button"
             disabled={!deck || saving}
             onClick={() => void handleConfirmImport()}
-            className="px-5 py-2 text-sm font-medium rounded-lg bg-[#1C1D20] text-[#F7F6F2] hover:bg-[#31333A] dark:bg-[#D4AE58] dark:text-[#0D1016] dark:hover:bg-[#E0BE70] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
+            className="px-5 py-2 text-sm font-medium rounded-[9px] bg-[#007AFF] text-white hover:bg-[#0066D6] dark:bg-[#0A84FF] dark:hover:bg-[#409CFF] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
           >
             {saving ? 'Đang lưu hình nền...' : 'Nhập & Mở bài giảng'}
           </button>

@@ -32,4 +32,5 @@ npx electron electron/main.cjs
 
 ## Lưu ý về dữ liệu và hình nền PowerPoint
 - `electron/main.cjs` chạy một máy chủ nội bộ an toàn ngay trên máy (`127.0.0.1`), nhờ đó toàn bộ **hình nền `/src/assets/images/...`**, **bài giảng/ảnh nền PowerPoint trong IndexedDB**, và **Thánh ca tiếng Việt & Ê-đê** đều hoạt động ổn định giống hệt bản web mà không cần internet.
+- **Chế độ hai màn hình độc lập (như PowerPoint):** Khi nối máy chiếu hoặc TV làm màn hình phụ (chế độ Extend / Mở rộng trong Windows), bấm **Mở màn 2** trên thanh trên cùng — ứng dụng `.exe` sẽ tự động dò màn hình thứ 2 và mở cửa sổ chiếu toàn màn hình thẳng lên máy chiếu, trong khi màn hình máy tính vẫn giữ nguyên bàn soạn và thanh điều khiển phát trực tiếp.
 - Nếu muốn đổi biểu tượng `.ico` riêng cho Windows, bạn có thể thay tệp `public/pwa-512x512.png` hoặc trỏ `"icon"` trong `electron-builder.json` sang tệp `.ico` (`256×256`).
