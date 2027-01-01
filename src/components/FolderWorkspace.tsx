@@ -5,6 +5,7 @@ import {
   FileDown,
   FilePlus2,
   FileText,
+  FileUp,
   Folder,
   FolderOpen,
   FolderPlus,
@@ -18,12 +19,20 @@ import {
   Unplug,
   Upload,
 } from 'lucide-react';
+import { useVietnameseSpeech } from '../hooks/useVietnameseSpeech';
 import type {
   ParsedReference,
   Sermon,
   SermonFolder,
 } from '../types/bible';
 import { extractUniqueReferencesFromSermon } from '../utils/bibleParser';
+import {
+  countPowerPointSermons,
+  filterFoldersByQuery,
+  filterSermonsInFolderWorkspace,
+  isPowerPointSermon,
+  type FolderContentFilter,
+} from '../utils/folderSearch';
 import {
   buildFolderManifest,
   downloadTextFile,
@@ -33,6 +42,8 @@ import {
   sermonToMarkdown,
   textFileToSermon,
 } from '../utils/localFolderStore';
+import { normalizeVoiceDictationText } from '../utils/voiceBible';
+import { VoiceMicButton } from './VoiceMicButton';
 
 const FOLDER_COLORS = [
   '#007AFF',
@@ -58,6 +69,7 @@ interface FolderWorkspaceProps {
   onUpdateSermon: (id: string, patch: Partial<Sermon>) => void;
   onDeleteSermon: (id: string) => void;
   onOpenInSermonStudio: (sermonId: string) => void;
+  onImportPptx?: () => void;
   onExportPptx: (sermon: Sermon) => void;
   onProjectReference: (ref: ParsedReference, ctx: ParsedReference[]) => void;
   onPickLocalFolder: () => void;
@@ -84,6 +96,7 @@ export function FolderWorkspace({
   onUpdateSermon,
   onDeleteSermon,
   onOpenInSermonStudio,
+  onImportPptx,
   onExportPptx,
   onProjectReference,
   onPickLocalFolder,
@@ -96,7 +109,9 @@ export function FolderWorkspace({
 }: FolderWorkspaceProps) {
   const [selectedFolderId, setSelectedFolderId] = useState<string>('all');
   const [selectedSermonId, setSelectedSermonId] = useState<string>(sermons[0]?.id ?? '');
+  const [folderSearchQuery, setFolderSearchQuery] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+  const [contentFilter, setContentFilter] = useState<FolderContentFilter>('all');
   const [creatingFolder, setCreatingFolder] = useState(false);
   const [newFolderName, setNewFolderName] = useState('');
   const [newFolderColor, setNewFolderColor] = useState(FOLDER_COLORS[0]);
@@ -104,27 +119,28 @@ export function FolderWorkspace({
   const [renameDraft, setRenameDraft] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const contentTextareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   const accessStatus = useMemo(() => getDirectoryAccessStatus(), []);
+  const totalPptxCount = useMemo(() => countPowerPointSermons(sermons), [sermons]);
+
+  const visibleFolders = useMemo(
+    () => filterFoldersByQuery(folders, sermons, folderSearchQuery),
+    [folders, sermons, folderSearchQuery]
+  );
 
   // Keep valid selection if items change
-  const filteredSermons = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return sermons.filter((s) => {
-      if (selectedFolderId === 'unfiled') {
-        if (s.folderId && folders.some((f) => f.id === s.folderId)) return false;
-      } else if (selectedFolderId !== 'all') {
-        if (s.folderId !== selectedFolderId) return false;
-      }
-      if (!q) return true;
-      return (
-        s.title.toLowerCase().includes(q) ||
-        s.content.toLowerCase().includes(q) ||
-        s.mainReference.toLowerCase().includes(q) ||
-        s.speaker.toLowerCase().includes(q)
-      );
-    });
-  }, [sermons, folders, selectedFolderId, searchQuery]);
+  const filteredSermons = useMemo(
+    () =>
+      filterSermonsInFolderWorkspace({
+        sermons,
+        folders,
+        selectedFolderId,
+        query: searchQuery,
+        filterMode: contentFilter,
+      }),
+    [sermons, folders, selectedFolderId, searchQuery, contentFilter]
+  );
 
   const activeSermon = useMemo(
     () =>
@@ -164,6 +180,42 @@ export function FolderWorkspace({
       setConfirmDeleteId(null);
     }
   }, [activeSermon]);
+
+  const speech = useVietnameseSpeech({
+    continuous: true,
+    onFinalTranscript: (spoken) => {
+      const cleaned = normalizeVoiceDictationText(spoken);
+      if (!cleaned) return;
+      setDraftContent((prev) => {
+        const el = contentTextareaRef.current;
+        if (el && typeof el.selectionStart === 'number') {
+          const start = el.selectionStart;
+          const end = el.selectionEnd ?? start;
+          const before = prev.slice(0, start);
+          const after = prev.slice(end);
+          const sep = before && !/[\s\n]$/.test(before) && !/^[.,;:!?\n]/.test(cleaned) ? ' ' : '';
+          const next = `${before}${sep}${cleaned}${after}`;
+          const nextCursor = before.length + sep.length + cleaned.length;
+          window.requestAnimationFrame(() => {
+            if (contentTextareaRef.current) {
+              contentTextareaRef.current.selectionStart = nextCursor;
+              contentTextareaRef.current.selectionEnd = nextCursor;
+            }
+          });
+          if (activeSermon) {
+            onUpdateSermon(activeSermon.id, { content: next });
+          }
+          return next;
+        }
+        const next = prev.trim() ? `${prev.trim()} ${cleaned}` : cleaned;
+        if (activeSermon) {
+          onUpdateSermon(activeSermon.id, { content: next });
+        }
+        return next;
+      });
+    },
+    onError: (msg) => onNotify(msg),
+  });
 
   const extractedRefs = useMemo(() => {
     if (!activeSermon) return [];
@@ -496,6 +548,22 @@ export function FolderWorkspace({
               </div>
             )}
 
+            {/* Folder search bar */}
+            <div className="relative">
+              <Search
+                className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--app-muted)]"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={folderSearchQuery}
+                onChange={(e) => setFolderSearchQuery(e.target.value)}
+                placeholder="Tìm thư mục hoặc PowerPoint..."
+                aria-label="Tìm thư mục hoặc bài PowerPoint"
+                className="w-full pl-8 pr-2.5 py-1.5 text-xs rounded-[8px] app-input border border-transparent focus:border-[var(--app-accent)] outline-none"
+              />
+            </div>
+
             <nav aria-label="Danh sách thư mục" className="space-y-0.5">
               <button
                 type="button"
@@ -515,7 +583,31 @@ export function FolderWorkspace({
                 </span>
               </button>
 
-              {folders.map((folder) => {
+              <button
+                type="button"
+                onClick={() => setSelectedFolderId('pptx')}
+                className={`w-full flex items-center justify-between px-2.5 py-2 text-[13px] rounded-[9px] transition-colors cursor-pointer ${
+                  selectedFolderId === 'pptx'
+                    ? 'bg-[var(--app-accent-soft)] text-[var(--app-accent-ink)] font-semibold'
+                    : 'text-[var(--app-text)] app-hover'
+                }`}
+              >
+                <span className="inline-flex items-center gap-2 truncate">
+                  <Presentation className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                  <span>Bài PowerPoint</span>
+                </span>
+                <span className="text-[11px] font-mono tabular-nums text-[var(--app-muted)]">
+                  {totalPptxCount}
+                </span>
+              </button>
+
+              {visibleFolders.length === 0 && folderSearchQuery.trim() && (
+                <p className="px-2.5 py-2 text-[11.5px] text-[var(--app-muted)]">
+                  Không thấy thư mục khớp "{folderSearchQuery.trim()}".
+                </p>
+              )}
+
+              {visibleFolders.map((folder) => {
                 const active = selectedFolderId === folder.id;
                 const isRenaming = renamingFolderId === folder.id;
                 const count = countForFolder(folder.id);
@@ -637,22 +729,38 @@ export function FolderWorkspace({
 
         {/* Pane 2: Notes / Sermons List in Selected Folder */}
         <section className="rounded-[16px] app-sidebar backdrop-blur-xl border p-3.5 space-y-3 lg:sticky lg:top-[76px]">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-[13.5px] font-semibold text-[var(--app-text)] truncate">
+          <div className="space-y-2">
+            <h2 className="text-[14px] font-semibold text-[var(--app-text)] leading-snug">
               {selectedFolderId === 'all'
                 ? 'Tất cả bài viết'
-                : selectedFolderId === 'unfiled'
-                  ? 'Chưa phân loại'
-                  : folders.find((f) => f.id === selectedFolderId)?.name ?? 'Thư mục'}
+                : selectedFolderId === 'pptx'
+                  ? 'Bài soạn PowerPoint'
+                  : selectedFolderId === 'unfiled'
+                    ? 'Chưa phân loại'
+                    : folders.find((f) => f.id === selectedFolderId)?.name ?? 'Thư mục'}
             </h2>
-            <button
-              type="button"
-              onClick={handleCreateDraftClick}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-[8px] app-accent-btn cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <FilePlus2 className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Soạn mới</span>
-            </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={handleCreateDraftClick}
+                className="flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-[8px] app-accent-btn cursor-pointer whitespace-nowrap"
+              >
+                <FilePlus2 className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Soạn mới</span>
+              </button>
+              {onImportPptx && (
+                <button
+                  type="button"
+                  onClick={onImportPptx}
+                  title="Nhập file PowerPoint (.pptx) vào thư mục"
+                  aria-label="Nhập file PowerPoint"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-[8px] border border-[var(--app-border)] bg-[var(--app-card)] text-[var(--app-text)] app-hover cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <FileUp className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>.pptx</span>
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="relative">
@@ -664,30 +772,73 @@ export function FolderWorkspace({
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Tìm bài trong thư mục..."
-              aria-label="Tìm bài trong thư mục"
+              placeholder="Tìm bài giảng, nội dung, tệp .pptx..."
+              aria-label="Tìm bài giảng, nội dung hoặc tệp PowerPoint"
               className="w-full pl-8 pr-2.5 py-1.5 text-xs rounded-[8px] app-input border border-transparent focus:border-[var(--app-accent)] outline-none"
             />
           </div>
 
-          <div className="max-h-[560px] overflow-y-auto -mx-1 px-1 space-y-1">
+          <div
+            role="group"
+            aria-label="Lọc loại bài soạn"
+            className="grid grid-cols-3 gap-0.5 p-0.5 rounded-[9px] app-seg-track"
+          >
+            {(
+              [
+                { id: 'all', label: 'Tất cả' },
+                { id: 'pptx', label: 'PowerPoint' },
+                { id: 'draft', label: 'Bài soạn' },
+              ] as const
+            ).map((opt) => {
+              const active = contentFilter === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setContentFilter(opt.id)}
+                  className={`py-1 text-[11px] font-medium rounded-[7px] transition-all cursor-pointer whitespace-nowrap ${
+                    active
+                      ? 'app-seg-thumb font-semibold'
+                      : 'text-[var(--app-muted)] hover:text-[var(--app-text)]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="max-h-[540px] overflow-y-auto -mx-1 px-1 space-y-1">
             {filteredSermons.length === 0 ? (
               <div className="py-10 text-center space-y-2">
                 <p className="text-xs text-[var(--app-muted)]">
-                  Thư mục này chưa có bài nào.
+                  {searchQuery.trim() || contentFilter === 'pptx'
+                    ? 'Không tìm thấy bài phù hợp.'
+                    : 'Thư mục này chưa có bài nào.'}
                 </p>
                 <button
                   type="button"
-                  onClick={handleCreateDraftClick}
+                  onClick={() => {
+                    if (searchQuery.trim() || contentFilter !== 'all') {
+                      setSearchQuery('');
+                      setContentFilter('all');
+                    } else {
+                      handleCreateDraftClick();
+                    }
+                  }}
                   className="text-xs font-semibold app-accent-text hover:underline cursor-pointer"
                 >
-                  + Tạo bài soạn đầu tiên
+                  {searchQuery.trim() || contentFilter !== 'all'
+                    ? 'Xóa bộ lọc tìm kiếm'
+                    : '+ Tạo bài soạn đầu tiên'}
                 </button>
               </div>
             ) : (
               filteredSermons.map((s) => {
                 const selected = activeSermon?.id === s.id;
                 const folder = folders.find((f) => f.id === s.folderId);
+                const isPptx = isPowerPointSermon(s);
                 return (
                   <button
                     key={s.id}
@@ -705,15 +856,20 @@ export function FolderWorkspace({
                     <p className="text-[13px] font-semibold leading-snug line-clamp-2">
                       {s.title || 'Bài giảng chưa đặt tên'}
                     </p>
-                    <div className="mt-1 flex items-center gap-1.5 text-[11px] text-[var(--app-muted)] truncate">
-                      {s.mainReference && <span>{s.mainReference}</span>}
-                      {s.mainReference && folder && selectedFolderId === 'all' && (
-                        <span>·</span>
+                    <div className="mt-1 flex items-center flex-wrap gap-x-1.5 gap-y-0.5 text-[11px] text-[var(--app-muted)]">
+                      {isPptx && (
+                        <span className="inline-flex items-center gap-0.5 font-medium text-amber-700 dark:text-amber-300">
+                          <Presentation className="w-3 h-3 shrink-0" aria-hidden="true" />
+                          <span>
+                            PPTX{s.slides?.length ? ` · ${s.slides.length} tr` : ''}
+                          </span>
+                        </span>
                       )}
+                      {s.mainReference && <span className="truncate">{s.mainReference}</span>}
                       {folder && selectedFolderId === 'all' && (
-                        <span className="truncate">{folder.name}</span>
+                        <span className="truncate">· {folder.name}</span>
                       )}
-                      {!s.mainReference && !folder && <span>{s.date}</span>}
+                      {!isPptx && !s.mainReference && !folder && <span>{s.date}</span>}
                     </div>
                   </button>
                 );
@@ -898,12 +1054,44 @@ export function FolderWorkspace({
                 className="px-3 py-1.5 text-xs rounded-[8px] app-input border border-transparent focus:border-[var(--app-accent)] outline-none"
               />
 
-              {/* Main Writing Area */}
+              {/* Main Writing Area with Vietnamese Voice Dictation */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11.5px] font-medium text-[var(--app-muted)]">
+                  Nội dung bài giảng {speech.listening ? '— đang nghe tiếng Việt...' : ''}
+                </span>
+                <VoiceMicButton
+                  listening={speech.listening}
+                  supported={speech.supported}
+                  label="Đọc để viết (VN)"
+                  activeLabel="Dừng đọc"
+                  ariaLabel="Nhập liệu bài giảng bằng giọng nói tiếng Việt"
+                  size="xs"
+                  onClick={speech.toggle}
+                  title="Đọc tiếng Việt để nhập trực tiếp (có thể nói: chấm, phẩy, xuống dòng)"
+                />
+              </div>
+
+              {speech.interimText && (
+                <p
+                  aria-live="polite"
+                  className="text-xs italic px-3 py-1.5 rounded-[8px] bg-rose-500/10 text-rose-700 dark:text-rose-300"
+                >
+                  “{speech.interimText}…”
+                </p>
+              )}
+
+              {speech.error && (
+                <p role="alert" className="text-xs text-rose-600 dark:text-rose-400">
+                  {speech.error}
+                </p>
+              )}
+
               <textarea
+                ref={contentTextareaRef}
                 value={draftContent}
                 onChange={(e) => setDraftContent(e.target.value)}
                 onBlur={() => commitDraft()}
-                placeholder="Soạn dàn ý bài giảng tại đây...&#10;&#10;I. Mở đầu&#10;Ghi chú ý chính hoặc địa chỉ Kinh Thánh (VD: Giăng 3:16, Thi-thiên 23:1-6) — hệ thống sẽ tự nhận diện để bạn bấm chiếu ngay!"
+                placeholder="Soạn dàn ý bài giảng tại đây hoặc bấm “Đọc để viết (VN)” để đọc tiếng Việt...&#10;&#10;I. Mở đầu&#10;Ghi chú ý chính hoặc địa chỉ Kinh Thánh (VD: Giăng 3:16, Thi-thiên 23:1-6) — hệ thống sẽ tự nhận diện để bạn bấm chiếu ngay!"
                 aria-label="Nội dung bài giảng"
                 className="flex-1 min-h-[380px] lg:min-h-[460px] w-full resize-y rounded-[12px] p-4 app-card-subtle border border-[var(--app-border)] text-[14.5px] leading-relaxed text-[var(--app-text)] placeholder:text-[var(--app-muted)]/70 outline-none focus:border-[var(--app-accent)] font-sans"
               />

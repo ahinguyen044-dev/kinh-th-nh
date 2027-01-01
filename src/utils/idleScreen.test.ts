@@ -4,8 +4,11 @@ import {
   DEFAULT_BRAND_TITLE,
   DEFAULT_IDLE_SCREEN,
   isLightSolidColor,
+  isSundayWorshipText,
   resolveEffectiveBrandTitle,
+  resolveIdleFontClass,
   sanitizeIdleScreenConfig,
+  SUNDAY_WORSHIP_PRESET,
 } from './idleScreen';
 import { sanitizeProjectorState } from './projectorSync';
 
@@ -68,6 +71,24 @@ test('isLightSolidColor differentiates dark and light hex backgrounds', () => {
   assert.equal(isLightSolidColor('invalid'), false);
 });
 
+test('worship fonts, detector, and Sunday worship preset work seamlessly', () => {
+  assert.equal(isSundayWorshipText('Thờ phượng sáng Chúa Nhật'), true);
+  assert.equal(isSundayWorshipText('THỜ PHƯỢNG CHÚA'), true);
+  assert.equal(isSundayWorshipText('Lễ Giáng Sinh'), true);
+  assert.equal(isSundayWorshipText('Lời Hằng Sống'), false);
+
+  assert.equal(resolveIdleFontClass('worship'), 'font-worship');
+  assert.equal(resolveIdleFontClass('playfair'), 'font-worship-display');
+  assert.equal(resolveIdleFontClass('script'), 'font-worship-script');
+  assert.equal(resolveIdleFontClass('sans'), 'font-sans');
+  assert.equal(resolveIdleFontClass('serif'), 'font-serif');
+
+  const sanitizedPreset = sanitizeIdleScreenConfig(SUNDAY_WORSHIP_PRESET);
+  assert.equal(sanitizedPreset.titleFont, 'script');
+  assert.equal(sanitizedPreset.title, 'Thờ Phượng Sáng Chúa Nhật');
+  assert.equal(sanitizedPreset.titleColor, '#F5E1A4');
+});
+
 test('sanitizeProjectorState preserves sanitized idleScreen config for Monitor 2 sync', () => {
   const state = sanitizeProjectorState({
     version: 1,
@@ -83,9 +104,9 @@ test('sanitizeProjectorState preserves sanitized idleScreen config for Monitor 2
       showVerseNumbers: true,
       showTranslationCredit: true,
       idleScreen: {
-        title: 'Bình An Trong Chúa',
+        title: 'Thờ Phượng Sáng Chúa Nhật',
         subtitle: 'Lễ Thờ Phượng Chúa Nhật',
-        titleFont: 'sans',
+        titleFont: 'worship',
         titleSizeScale: 1.25,
         textAlign: 'center',
         syncBrandTitle: true,
@@ -100,8 +121,8 @@ test('sanitizeProjectorState preserves sanitized idleScreen config for Monitor 2
   });
 
   assert.ok(state);
-  assert.equal(state.settings.idleScreen?.title, 'Bình An Trong Chúa');
-  assert.equal(state.settings.idleScreen?.titleFont, 'sans');
+  assert.equal(state.settings.idleScreen?.title, 'Thờ Phượng Sáng Chúa Nhật');
+  assert.equal(state.settings.idleScreen?.titleFont, 'worship');
   assert.equal(state.settings.idleScreen?.titleSizeScale, 1.25);
   assert.equal(state.settings.idleScreen?.syncBrandTitle, true);
 });

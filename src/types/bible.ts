@@ -153,6 +153,8 @@ export interface BackdropOption {
   defaultScrim: number; // 0 - 85
 }
 
+export type IdleScreenTitleFont = 'serif' | 'sans' | 'worship' | 'playfair' | 'script';
+
 export interface IdleScreenConfig {
   title: string;
   subtitle: string;
@@ -161,7 +163,7 @@ export interface IdleScreenConfig {
   backdropId?: BackdropId;
   backgroundColor?: string;
   scrimOpacity?: number; // 0 - 85 (%)
-  titleFont: 'serif' | 'sans';
+  titleFont: IdleScreenTitleFont;
   titleSizeScale: number; // 0.6 - 1.8
   titleColor?: string;
   subtitleColor?: string;
@@ -210,7 +212,15 @@ export interface Hymn {
   updatedAt: number;
 }
 
-export type NavTab = 'folders' | 'sermons' | 'bible' | 'hymns' | 'queue' | 'theme';
+export type NavTab =
+  | 'folders'
+  | 'sermons'
+  | 'bible'
+  | 'hymns'
+  | 'videos'
+  | 'quiz'
+  | 'queue'
+  | 'theme';
 export type WorkspaceTheme =
   | 'light'
   | 'dark'

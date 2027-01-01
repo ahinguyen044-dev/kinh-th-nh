@@ -1,7 +1,12 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { ScanText, X } from 'lucide-react';
+import { useVietnameseSpeech } from '../hooks/useVietnameseSpeech';
 import type { Sermon } from '../types/bible';
 import { extractUniqueReferencesFromSermon } from '../utils/bibleParser';
+import { suggestSermonTitleFromText } from '../utils/handwritingOcr';
+import { normalizeVoiceDictationText } from '../utils/voiceBible';
+import { HandwritingScanModal } from './HandwritingScanModal';
+import { VoiceMicButton } from './VoiceMicButton';
 
 interface SermonEditorModalProps {
   open: boolean;
@@ -31,6 +36,30 @@ export function SermonEditorModal({
   const [summary, setSummary] = useState('');
   const [content, setContent] = useState('');
   const [error, setError] = useState('');
+  const [scanOpen, setScanOpen] = useState(false);
+  const contentRef = useRef<HTMLTextAreaElement | null>(null);
+
+  const speech = useVietnameseSpeech({
+    continuous: true,
+    onFinalTranscript: (spoken) => {
+      const cleaned = normalizeVoiceDictationText(spoken);
+      if (!cleaned) return;
+      setContent((prev) => {
+        const el = contentRef.current;
+        if (el && typeof el.selectionStart === 'number') {
+          const start = el.selectionStart;
+          const end = el.selectionEnd ?? start;
+          const before = prev.slice(0, start);
+          const after = prev.slice(end);
+          const sep =
+            before && !/[\s\n]$/.test(before) && !/^[.,;:!?\n]/.test(cleaned) ? ' ' : '';
+          return `${before}${sep}${cleaned}${after}`;
+        }
+        return prev.trim() ? `${prev.trim()} ${cleaned}` : cleaned;
+      });
+    },
+    onError: (msg) => setError(msg),
+  });
 
   useEffect(() => {
     if (!open) return;
@@ -60,7 +89,7 @@ export function SermonEditorModal({
   }, [open, initialSermon]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || scanOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         onClose();
@@ -68,7 +97,7 @@ export function SermonEditorModal({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+  }, [open, scanOpen, onClose]);
 
   const detectedRefs = useMemo(() => {
     return extractUniqueReferencesFromSermon(`${mainReference}\n${content}`);
@@ -229,18 +258,49 @@ export function SermonEditorModal({
           </div>
 
           <div>
-            <label
-              htmlFor="sermon-content"
-              className="block text-xs font-semibold text-[#6E6E73] dark:text-[#A1A1A6] mb-1.5"
-            >
-              Nội dung bài giảng (tự động nhận diện mọi địa chỉ Kinh Thánh)
-            </label>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+              <label
+                htmlFor="sermon-content"
+                className="block text-xs font-semibold text-[#6E6E73] dark:text-[#A1A1A6]"
+              >
+                Nội dung bài giảng (tự động nhận diện địa chỉ Kinh Thánh)
+              </label>
+              <div className="flex items-center gap-1.5">
+                <VoiceMicButton
+                  listening={speech.listening}
+                  supported={speech.supported}
+                  label="Đọc giọng nói"
+                  activeLabel="Dừng nghe"
+                  ariaLabel="Soạn bài giảng bằng giọng nói tiếng Việt"
+                  size="xs"
+                  onClick={speech.toggle}
+                  title="Đọc tiếng Việt để nhập bài giảng (nói: chấm, phẩy, xuống dòng)"
+                />
+                <button
+                  type="button"
+                  onClick={() => setScanOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11.5px] font-medium rounded-[7px] bg-[#007AFF]/10 text-[#0066D6] hover:bg-[#007AFF]/16 dark:bg-[#0A84FF]/20 dark:text-[#64D2FF] dark:hover:bg-[#0A84FF]/30 transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <ScanText className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Quét ảnh viết tay</span>
+                </button>
+              </div>
+            </div>
+            {speech.interimText && (
+              <p
+                aria-live="polite"
+                className="mb-1.5 text-xs italic px-2.5 py-1 rounded-[7px] bg-rose-500/10 text-rose-700 dark:text-rose-300"
+              >
+                “{speech.interimText}…”
+              </p>
+            )}
             <textarea
+              ref={contentRef}
               id="sermon-content"
               rows={9}
               value={content}
               onChange={(e) => setContent(e.target.value)}
-              placeholder={`Ví dụ:\nI. Sự tìm kiếm trước hết\nHãy đọc Ma-thi-ơ 6:33 và Thi-thiên 119:105 để thấy sự hướng dẫn của Chúa.`}
+              placeholder={`Ví dụ:\nI. Sự tìm kiếm trước hết\nHãy đọc Ma-thi-ơ 6:33 và Thi-thiên 119:105 để thấy sự hướng dẫn của Chúa.\nHoặc bấm "Đọc giọng nói" để đọc tiếng Việt trực tiếp.`}
               className="w-full px-3.5 py-3 text-sm leading-relaxed rounded-[10px] bg-black/[0.04] dark:bg-white/[0.07] border border-black/[0.08] dark:border-white/[0.10] text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#86868B] dark:placeholder:text-[#8E8E93] focus:border-[#007AFF] dark:focus:border-[#0A84FF] outline-none resize-y"
             />
           </div>
@@ -279,6 +339,21 @@ export function SermonEditorModal({
           </div>
         </form>
       </div>
+
+      <HandwritingScanModal
+        open={scanOpen}
+        mode="insert"
+        onClose={() => setScanOpen(false)}
+        onInsertText={(text, detectedMainRef) => {
+          setContent((prev) => (prev.trim() ? `${prev.trim()}\n\n${text}` : text));
+          if (!mainReference.trim() && detectedMainRef) {
+            setMainReference(detectedMainRef);
+          }
+          if (!title.trim()) {
+            setTitle(suggestSermonTitleFromText(text));
+          }
+        }}
+      />
     </div>
   );
 }

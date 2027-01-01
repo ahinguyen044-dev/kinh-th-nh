@@ -4,16 +4,28 @@ import {
   ChevronRight,
   Eye,
   EyeOff,
+  Film,
+  Maximize2,
   MonitorPlay,
   MonitorUp,
   Moon,
+  Pause,
+  Play,
+  Puzzle,
+  Repeat,
   RotateCcw,
   SquarePen,
   Sun,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
 import type { ProjectionSettings } from '../types/bible';
-import type { ProjectorBibleVerse, ProjectorState } from '../types/projector';
+import type {
+  ProjectorBibleVerse,
+  ProjectorState,
+  ProjectorVideoPayload,
+} from '../types/projector';
 import {
   buildProjectorUrl,
   getProjectorSummaryLabel,
@@ -104,6 +116,11 @@ interface DualScreenBarProps {
     verses?: ProjectorBibleVerse[];
   }) => void;
   onResetBibleText?: () => void;
+  onUpdateVideoPlayback?: (
+    patch: Partial<Omit<ProjectorVideoPayload, 'kind' | 'videoId' | 'playbackSeq'>>,
+    bumpSeq?: boolean
+  ) => void;
+  onOpenQuizControls?: () => void;
   onClose: () => void;
 }
 
@@ -121,6 +138,8 @@ export function DualScreenBar({
   onUpdateSettings,
   onUpdateBiblePayload,
   onResetBibleText,
+  onUpdateVideoPlayback,
+  onOpenQuizControls,
   onClose,
 }: DualScreenBarProps) {
   const [editorOpen, setEditorOpen] = useState(false);
@@ -133,8 +152,14 @@ export function DualScreenBar({
   }, [state.payload.kind]);
 
   const summary = getProjectorSummaryLabel(state);
+  const videoPayload = state.payload.kind === 'video' ? state.payload : null;
+  const quizPayload = state.payload.kind === 'quiz' ? state.payload : null;
   const currentStep =
-    state.payload.kind === 'idle' ? 0 : state.payload.slideIndex + 1;
+    state.payload.kind === 'idle' || state.payload.kind === 'video'
+      ? 0
+      : state.payload.kind === 'quiz'
+        ? state.payload.questionIndex + 1
+        : state.payload.slideIndex + 1;
   const activeZoom =
     state.payload.kind === 'bible' ? state.settings.fontScale : state.deckZoom;
   const canEditBible =
@@ -164,46 +189,162 @@ export function DualScreenBar({
     >
       {/* Honest active output label */}
       <div className="flex items-center gap-2 pr-2.5 border-r border-white/[0.14] min-w-0 max-w-[240px]">
-        <MonitorPlay
-          className="w-4 h-4 text-[#0A84FF] shrink-0"
-          aria-hidden="true"
-        />
+        {videoPayload ? (
+          <Film className="w-4 h-4 text-[#0A84FF] shrink-0" aria-hidden="true" />
+        ) : quizPayload ? (
+          <Puzzle className="w-4 h-4 text-amber-400 shrink-0" aria-hidden="true" />
+        ) : (
+          <MonitorPlay
+            className="w-4 h-4 text-[#0A84FF] shrink-0"
+            aria-hidden="true"
+          />
+        )}
         <span className="text-xs font-medium truncate" title={summary}>
           Màn 2 · {summary}
         </span>
       </div>
 
-      {/* Stepper controls */}
-      {state.payload.kind !== 'idle' && (
-        <div className="flex items-center gap-0.5 pr-1 border-r border-white/15">
+      {/* Video transport controls synced to Screen 2 */}
+      {videoPayload && onUpdateVideoPlayback ? (
+        <div className="flex items-center gap-1 pr-1 border-r border-white/15">
           <button
             type="button"
-            disabled={currentStep <= 1}
-            onClick={() => onStep(-1)}
-            aria-label="Trang trước trên màn 2"
-            title="Trang trước trên màn 2"
-            className="p-1.5 rounded-lg hover:bg-white/12 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+            onClick={() =>
+              onUpdateVideoPlayback({ playing: !videoPayload.playing }, false)
+            }
+            aria-label={
+              videoPayload.playing ? 'Tạm dừng video trên màn 2' : 'Phát tiếp video trên màn 2'
+            }
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-[#0A84FF] hover:bg-[#409CFF] text-white cursor-pointer whitespace-nowrap"
           >
-            <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+            {videoPayload.playing ? (
+              <Pause className="w-3.5 h-3.5" aria-hidden="true" />
+            ) : (
+              <Play className="w-3.5 h-3.5" aria-hidden="true" />
+            )}
+            <span className="hidden md:inline">
+              {videoPayload.playing ? 'Tạm dừng' : 'Phát'}
+            </span>
           </button>
-          <span className="px-1 font-mono text-xs tabular-nums text-[#D1D1D6] whitespace-nowrap">
-            {currentStep} / {totalSteps}
-          </span>
           <button
             type="button"
-            disabled={currentStep >= totalSteps}
-            onClick={() => onStep(1)}
-            aria-label="Trang tiếp theo trên màn 2"
-            title="Trang tiếp theo trên màn 2"
-            className="p-1.5 rounded-lg hover:bg-white/12 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+            onClick={() =>
+              onUpdateVideoPlayback({ currentTime: 0, playing: true }, true)
+            }
+            aria-label="Phát lại từ đầu"
+            title="Phát lại từ đầu"
+            className="p-1.5 rounded-lg hover:bg-white/12 text-[#E5E5EA] cursor-pointer"
           >
-            <ChevronRight className="w-4 h-4" aria-hidden="true" />
+            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              onUpdateVideoPlayback({ muted: !videoPayload.muted }, false)
+            }
+            aria-pressed={videoPayload.muted}
+            aria-label={videoPayload.muted ? 'Bật tiếng video' : 'Tắt tiếng video'}
+            title={videoPayload.muted ? 'Bật tiếng' : 'Tắt tiếng'}
+            className={`p-1.5 rounded-lg cursor-pointer ${
+              videoPayload.muted
+                ? 'bg-rose-600/80 text-white'
+                : 'hover:bg-white/12 text-[#E5E5EA]'
+            }`}
+          >
+            {videoPayload.muted ? (
+              <VolumeX className="w-3.5 h-3.5" aria-hidden="true" />
+            ) : (
+              <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              onUpdateVideoPlayback({ loop: !videoPayload.loop }, false)
+            }
+            aria-pressed={videoPayload.loop}
+            aria-label="Lặp lại video"
+            title="Lặp lại liên tục"
+            className={`p-1.5 rounded-lg cursor-pointer ${
+              videoPayload.loop
+                ? 'bg-[#0A84FF] text-white'
+                : 'hover:bg-white/12 text-[#E5E5EA]'
+            }`}
+          >
+            <Repeat className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              onUpdateVideoPlayback(
+                { fit: videoPayload.fit === 'cover' ? 'contain' : 'cover' },
+                false
+              )
+            }
+            aria-label={
+              videoPayload.fit === 'cover'
+                ? 'Chuyển sang vừa khung hình'
+                : 'Chuyển sang tràn màn hình'
+            }
+            title={
+              videoPayload.fit === 'cover' ? 'Đang tràn màn hình' : 'Đang vừa khung'
+            }
+            className={`p-1.5 rounded-lg cursor-pointer ${
+              videoPayload.fit === 'cover'
+                ? 'bg-[#0A84FF] text-white'
+                : 'hover:bg-white/12 text-[#E5E5EA]'
+            }`}
+          >
+            <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
         </div>
-      )}
+      ) : (
+        <>
+          {/* Stepper controls */}
+          {state.payload.kind !== 'idle' &&
+            !(quizPayload && quizPayload.mode === 'window-reveal') && (
+              <div className="flex items-center gap-0.5 pr-1 border-r border-white/15">
+                <button
+                  type="button"
+                  disabled={currentStep <= 1}
+                  onClick={() => onStep(-1)}
+                  aria-label="Trang trước trên màn 2"
+                  title="Trang trước trên màn 2"
+                  className="p-1.5 rounded-lg hover:bg-white/12 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+                </button>
+                <span className="px-1 font-mono text-xs tabular-nums text-[#D1D1D6] whitespace-nowrap">
+                  {currentStep} / {totalSteps}
+                </span>
+                <button
+                  type="button"
+                  disabled={currentStep >= totalSteps}
+                  onClick={() => onStep(1)}
+                  aria-label="Trang tiếp theo trên màn 2"
+                  title="Trang tiếp theo trên màn 2"
+                  className="p-1.5 rounded-lg hover:bg-white/12 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                </button>
+              </div>
+            )}
 
-      {/* Zoom control synced to Screen 2 */}
-      <ZoomControl scale={activeZoom} onChange={onZoomChange} />
+          {quizPayload && onOpenQuizControls && (
+            <button
+              type="button"
+              onClick={onOpenQuizControls}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-amber-500 hover:bg-amber-400 text-[#1C1204] cursor-pointer whitespace-nowrap"
+            >
+              <Puzzle className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Điều khiển đố vui</span>
+            </button>
+          )}
+
+          {/* Zoom control synced to Screen 2 (not applicable to quiz board) */}
+          {!quizPayload && <ZoomControl scale={activeZoom} onChange={onZoomChange} />}
+        </>
+      )}
 
       {canEditBible && (
         <button

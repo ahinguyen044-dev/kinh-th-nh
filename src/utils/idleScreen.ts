@@ -1,6 +1,25 @@
-import type { BackdropId, IdleScreenConfig } from '../types/bible';
+import type {
+  BackdropId,
+  IdleScreenConfig,
+  IdleScreenTitleFont,
+} from '../types/bible';
 
 export const DEFAULT_BRAND_TITLE = 'Lời Hằng Sống';
+
+export const IDLE_TITLE_FONT_OPTIONS: Array<{
+  id: IdleScreenTitleFont;
+  label: string;
+  fontName: string;
+  sampleClass: string;
+}> = [
+  { id: 'serif', label: 'Cổ điển', fontName: 'Lora', sampleClass: 'font-serif' },
+  { id: 'sans', label: 'SF Pro', fontName: 'Mac', sampleClass: 'font-sans' },
+  { id: 'worship', label: 'Thờ phượng', fontName: 'Cormorant', sampleClass: 'font-worship' },
+  { id: 'playfair', label: 'Lễ nghi', fontName: 'Playfair', sampleClass: 'font-worship-display' },
+  { id: 'script', label: 'Thư pháp', fontName: 'Dancing Script', sampleClass: 'font-worship-script' },
+];
+
+const ALLOWED_TITLE_FONTS = new Set<string>(IDLE_TITLE_FONT_OPTIONS.map((f) => f.id));
 
 export const DEFAULT_IDLE_SCREEN: IdleScreenConfig = {
   title: 'Lời Hằng Sống',
@@ -11,6 +30,16 @@ export const DEFAULT_IDLE_SCREEN: IdleScreenConfig = {
   titleSizeScale: 1,
   textAlign: 'center',
   syncBrandTitle: false,
+  showSubtitle: true,
+};
+
+export const SUNDAY_WORSHIP_PRESET: Partial<IdleScreenConfig> = {
+  title: 'Thờ Phượng Sáng Chúa Nhật',
+  subtitle: 'Chào mừng Hội Thánh đến với thì giờ thờ phượng Đức Chúa Trời',
+  titleFont: 'script',
+  titleSizeScale: 1.25,
+  titleColor: '#F5E1A4',
+  textAlign: 'center',
   showSubtitle: true,
 };
 
@@ -35,6 +64,43 @@ export function clampScrim(value: unknown): number | undefined {
   return Math.min(85, Math.max(0, Math.round(num)));
 }
 
+export function sanitizeIdleTitleFont(value: unknown): IdleScreenTitleFont {
+  if (typeof value === 'string' && ALLOWED_TITLE_FONTS.has(value)) {
+    return value as IdleScreenTitleFont;
+  }
+  return 'serif';
+}
+
+export function resolveIdleFontClass(font: IdleScreenTitleFont): string {
+  switch (font) {
+    case 'sans':
+      return 'font-sans';
+    case 'worship':
+      return 'font-worship';
+    case 'playfair':
+      return 'font-worship-display';
+    case 'script':
+      return 'font-worship-script';
+    default:
+      return 'font-serif';
+  }
+}
+
+export function isSundayWorshipText(text?: string | null): boolean {
+  if (!text) return false;
+  const normalized = text
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd');
+  return (
+    normalized.includes('tho phuong') ||
+    normalized.includes('chua nhat') ||
+    normalized.includes('giang sinh') ||
+    normalized.includes('phuc sinh')
+  );
+}
+
 export function sanitizeIdleScreenConfig(raw: unknown): IdleScreenConfig {
   if (!raw || typeof raw !== 'object') {
     return { ...DEFAULT_IDLE_SCREEN };
@@ -56,7 +122,7 @@ export function sanitizeIdleScreenConfig(raw: unknown): IdleScreenConfig {
       : undefined;
   const backgroundColor = sanitizeHexColor(obj.backgroundColor);
   const scrimOpacity = clampScrim(obj.scrimOpacity);
-  const titleFont: 'serif' | 'sans' = obj.titleFont === 'sans' ? 'sans' : 'serif';
+  const titleFont = sanitizeIdleTitleFont(obj.titleFont);
   const titleSizeScale = clampIdleScale(obj.titleSizeScale);
   const titleColor = sanitizeHexColor(obj.titleColor);
   const subtitleColor = sanitizeHexColor(obj.subtitleColor);

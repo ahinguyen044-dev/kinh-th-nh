@@ -11,9 +11,11 @@ import type {
   ProjectorPayload,
   ProjectorSlidePayload,
   ProjectorState,
+  ProjectorVideoPayload,
   ScreenBounds,
 } from '../types/projector';
 import { sanitizeIdleScreenConfig } from './idleScreen';
+import { sanitizeProjectorQuizPayload } from './quizLogic';
 import {
   clampBiblePaddingX,
   clampBibleRefScale,
@@ -246,6 +248,47 @@ function sanitizePayload(raw: unknown): ProjectorPayload {
     return payload;
   }
 
+  if (obj.kind === 'video') {
+    const videoId = typeof obj.videoId === 'string' ? obj.videoId.trim() : '';
+    if (!videoId) return { kind: 'idle' };
+    const currentTime =
+      typeof obj.currentTime === 'number' && Number.isFinite(obj.currentTime)
+        ? Math.max(0, obj.currentTime)
+        : 0;
+    const volume =
+      typeof obj.volume === 'number' && Number.isFinite(obj.volume)
+        ? Math.min(1, Math.max(0, obj.volume))
+        : 1;
+    const playbackSeq =
+      typeof obj.playbackSeq === 'number' && Number.isFinite(obj.playbackSeq)
+        ? Math.max(0, Math.floor(obj.playbackSeq))
+        : 0;
+    const payload: ProjectorVideoPayload = {
+      kind: 'video',
+      videoId,
+      title:
+        typeof obj.title === 'string' && obj.title.trim()
+          ? obj.title.slice(0, 140)
+          : 'Video',
+      playing: Boolean(obj.playing),
+      currentTime,
+      playbackSeq,
+      muted: Boolean(obj.muted),
+      volume,
+      loop: Boolean(obj.loop),
+      fit: obj.fit === 'cover' ? 'cover' : 'contain',
+      duration:
+        typeof obj.duration === 'number' && Number.isFinite(obj.duration) && obj.duration >= 0
+          ? obj.duration
+          : undefined,
+    };
+    return payload;
+  }
+
+  if (obj.kind === 'quiz') {
+    return sanitizeProjectorQuizPayload(obj) ?? { kind: 'idle' };
+  }
+
   return { kind: 'idle' };
 }
 
@@ -412,6 +455,15 @@ export function createProjectorTransport(
 export function getProjectorSummaryLabel(state: ProjectorState): string {
   const { payload, translation } = state;
   if (payload.kind === 'idle') return 'Màn chờ';
+  if (payload.kind === 'video') {
+    return `${payload.playing ? 'Đang phát' : 'Tạm dừng'} · ${payload.title}`;
+  }
+  if (payload.kind === 'quiz') {
+    if (payload.mode === 'window-reveal') {
+      return `Mở ô ${payload.openedTileNumbers.length}/${payload.tiles.length} · ${payload.title}`;
+    }
+    return `Câu ${payload.questionIndex + 1}/${Math.max(1, payload.questions.length)} · ${payload.title}`;
+  }
   if (payload.kind === 'bible') {
     const customTitle = payload.titleOverride?.trim();
     if (customTitle) return customTitle;

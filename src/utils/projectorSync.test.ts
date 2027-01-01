@@ -272,5 +272,75 @@ describe('extend mode secondary display helpers', () => {
     assert.equal(state.settings.biblePaddingX, 0);
     assert.equal(getProjectorSummaryLabel(state), 'Lời Hứa Đặc Biệt — Ma-thi-ơ 4:4');
   });
+
+  it('sanitizes video projector payload and summarizes playing/paused state', () => {
+    const playing = sanitizeProjectorState({
+      version: 1,
+      updatedAt: 2000,
+      translation: 'vi',
+      deckZoom: 1,
+      blackout: false,
+      whiteout: false,
+      hideText: false,
+      settings: {},
+      payload: {
+        kind: 'video',
+        videoId: 'vid-42',
+        title: 'Lời chứng Giáng Sinh',
+        playing: true,
+        currentTime: -5,
+        playbackSeq: 3,
+        muted: false,
+        volume: 5,
+        loop: true,
+        fit: 'cover',
+        duration: 180,
+      },
+    });
+    assert.ok(playing);
+    assert.equal(playing.payload.kind, 'video');
+    if (playing.payload.kind === 'video') {
+      assert.equal(playing.payload.currentTime, 0);
+      assert.equal(playing.payload.volume, 1);
+      assert.equal(playing.payload.fit, 'cover');
+      assert.equal(playing.payload.loop, true);
+    }
+    assert.equal(getProjectorSummaryLabel(playing), 'Đang phát · Lời chứng Giáng Sinh');
+  });
+
+  it('sanitizes quiz projector payload and formats opened tile progress', () => {
+    const quizState = sanitizeProjectorState({
+      version: 1,
+      updatedAt: 3000,
+      translation: 'vi',
+      deckZoom: 1,
+      blackout: false,
+      whiteout: false,
+      hideText: false,
+      settings: {},
+      payload: {
+        kind: 'quiz',
+        quizId: 'quiz-1',
+        title: 'Mở ô tìm Đấng Cứu Thế',
+        category: 'Nhân vật',
+        mode: 'window-reveal',
+        gridLayout: '2x2',
+        tiles: [{ id: 't1', number: 1, clue: 'Gợi ý 1', answer: 'Bết-lê-hem' }],
+        openedTileNumbers: [1, 2, 99],
+        activeTileNumber: 2,
+        activeTileAnswerRevealed: false,
+        secretWordRevealed: false,
+        showWordSlots: true,
+        secretWord: 'GIÊ-XU',
+      },
+    });
+    assert.ok(quizState);
+    assert.equal(quizState.payload.kind, 'quiz');
+    if (quizState.payload.kind === 'quiz') {
+      assert.equal(quizState.payload.tiles.length, 4);
+      assert.deepEqual(quizState.payload.openedTileNumbers, [1, 2]);
+    }
+    assert.equal(getProjectorSummaryLabel(quizState), 'Mở ô 2/4 · Mở ô tìm Đấng Cứu Thế');
+  });
 });
 

@@ -1,8 +1,16 @@
 import type {
+  BackdropId,
   BibleTranslation,
   ProjectionSettings,
   SermonSlide,
 } from './bible';
+import type {
+  QuizClueQuestion,
+  QuizGridLayout,
+  QuizMode,
+  QuizScoreTeam,
+  QuizWindowTile,
+} from './quiz';
 
 export interface ProjectorBibleVerse {
   verse: number;
@@ -37,10 +45,52 @@ export interface ProjectorIdlePayload {
   kind: 'idle';
 }
 
+export interface ProjectorVideoPayload {
+  kind: 'video';
+  videoId: string;
+  title: string;
+  playing: boolean;
+  currentTime: number;
+  playbackSeq: number;
+  muted: boolean;
+  volume: number; // 0 - 1
+  loop: boolean;
+  fit: 'contain' | 'cover';
+  duration?: number;
+}
+
+export interface ProjectorQuizPayload {
+  kind: 'quiz';
+  quizId: string;
+  title: string;
+  category: string;
+  mode: QuizMode;
+  backdropId?: BackdropId;
+  secretWord?: string;
+  secretDescription?: string;
+  secretBibleRef?: string;
+  secretImageMediaId?: string;
+  gridLayout: QuizGridLayout;
+  tiles: QuizWindowTile[];
+  openedTileNumbers: number[];
+  activeTileNumber: number | null;
+  activeTileAnswerRevealed: boolean;
+  secretWordRevealed: boolean;
+  showWordSlots: boolean;
+  questions: QuizClueQuestion[];
+  questionIndex: number;
+  revealedHintsCount: number;
+  questionAnswerRevealed: boolean;
+  showScoreboard: boolean;
+  teams: QuizScoreTeam[];
+}
+
 export type ProjectorPayload =
   | ProjectorIdlePayload
   | ProjectorBiblePayload
-  | ProjectorSlidePayload;
+  | ProjectorSlidePayload
+  | ProjectorVideoPayload
+  | ProjectorQuizPayload;
 
 export interface ProjectorState {
   version: 1;

@@ -9,9 +9,14 @@ import type {
   DualScreenMode,
   ProjectorBibleVerse,
   ProjectorPayload,
+  ProjectorQuizPayload,
   ProjectorState,
+  ProjectorVideoPayload,
   ScreenBounds,
 } from '../types/projector';
+import type { BibleQuiz, QuizLiveState } from '../types/quiz';
+import { buildProjectorQuizPayload } from '../utils/quizLogic';
+import type { StoredVideoItem } from '../utils/videoStore';
 import { chunkVersesIntoSlides } from '../utils/bibleParser';
 import {
   createProjectorTransport,
@@ -611,8 +616,81 @@ export function useDualScreenController({
     [pushState, settings, translation]
   );
 
+  const projectVideo = useCallback(
+    (
+      video: StoredVideoItem,
+      opts?: Partial<Omit<ProjectorVideoPayload, 'kind' | 'videoId' | 'title' | 'playbackSeq'>>
+    ) => {
+      const prevSeq =
+        stateRef.current.payload.kind === 'video'
+          ? stateRef.current.payload.playbackSeq
+          : 0;
+      const payload: ProjectorVideoPayload = {
+        kind: 'video',
+        videoId: video.id,
+        title: video.title,
+        playing: opts?.playing ?? true,
+        currentTime: opts?.currentTime ?? 0,
+        playbackSeq: prevSeq + 1,
+        muted: opts?.muted ?? false,
+        volume: opts?.volume ?? 1,
+        loop: opts?.loop ?? false,
+        fit: opts?.fit ?? 'contain',
+        duration: opts?.duration ?? video.durationSec,
+      };
+      pushState({
+        ...stateRef.current,
+        payload,
+        settings,
+        translation,
+        blackout: false,
+        whiteout: false,
+        hideText: false,
+      });
+    },
+    [pushState, settings, translation]
+  );
+
+  const updateVideoPlayback = useCallback(
+    (
+      patch: Partial<Omit<ProjectorVideoPayload, 'kind' | 'videoId' | 'playbackSeq'>>,
+      bumpSeq = false
+    ) => {
+      const cur = stateRef.current;
+      if (cur.payload.kind !== 'video') return;
+      pushState({
+        ...cur,
+        payload: {
+          ...cur.payload,
+          ...patch,
+          playbackSeq: bumpSeq ? cur.payload.playbackSeq + 1 : cur.payload.playbackSeq,
+        },
+      });
+    },
+    [pushState]
+  );
+
+  const projectQuiz = useCallback(
+    (quiz: BibleQuiz, liveState: QuizLiveState) => {
+      const payload: ProjectorQuizPayload = buildProjectorQuizPayload(quiz, liveState);
+      pushState({
+        ...stateRef.current,
+        payload,
+        settings,
+        translation,
+        blackout: false,
+        whiteout: false,
+        hideText: false,
+      });
+    },
+    [pushState, settings, translation]
+  );
+
   const getTotalSteps = useCallback((st: ProjectorState): number => {
     if (st.payload.kind === 'slide') return st.payload.slides.length;
+    if (st.payload.kind === 'quiz') {
+      return st.payload.mode === 'clue-cards' ? st.payload.questions.length : 0;
+    }
     if (st.payload.kind === 'bible') {
       const { chapter, verses } = st.payload;
       return chunkVersesIntoSlides(
@@ -631,6 +709,25 @@ export function useDualScreenController({
   const stepSlide = useCallback(
     (direction: -1 | 1) => {
       const cur = stateRef.current;
+      if (cur.payload.kind === 'video') return;
+      if (cur.payload.kind === 'quiz') {
+        if (cur.payload.mode !== 'clue-cards') return;
+        const total = cur.payload.questions.length;
+        if (total <= 1) return;
+        const nextIdx = stepProjectorIndex(cur.payload.questionIndex, total, direction);
+        pushState({
+          ...cur,
+          payload: {
+            ...cur.payload,
+            questionIndex: nextIdx,
+            revealedHintsCount: 0,
+            questionAnswerRevealed: false,
+          },
+          blackout: false,
+          whiteout: false,
+        });
+        return;
+      }
       const total = getTotalSteps(cur);
       if (total <= 1) return;
       const nextIdx = stepProjectorIndex(
@@ -721,6 +818,9 @@ export function useDualScreenController({
     updateBiblePayload,
     resetBiblePayload,
     projectDeck,
+    projectVideo,
+    updateVideoPlayback,
+    projectQuiz,
     stepSlide,
     clearProjector,
     toggleBlackout,

@@ -4,12 +4,15 @@ import {
   AlignRight,
   MonitorUp,
   RotateCcw,
+  Sparkles,
 } from 'lucide-react';
 import { BACKDROP_OPTIONS } from '../data/backdrops';
 import type { BackdropId, IdleScreenConfig } from '../types/bible';
 import {
   DEFAULT_IDLE_SCREEN,
+  IDLE_TITLE_FONT_OPTIONS,
   sanitizeIdleScreenConfig,
+  SUNDAY_WORSHIP_PRESET,
 } from '../utils/idleScreen';
 
 interface IdleScreenEditorProps {
@@ -75,7 +78,15 @@ export function IdleScreenEditor({
             Chỉnh sửa nội dung, chữ “Lời Hằng Sống”, phông nền và màu sắc. Tự động đồng bộ trực tiếp lên màn chiếu 2.
           </p>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => update(SUNDAY_WORSHIP_PRESET)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-[9px] bg-[#9E6B12]/12 text-[#7C4F08] hover:bg-[#9E6B12]/20 dark:bg-[#E3C170]/18 dark:text-[#F5DC93] dark:hover:bg-[#E3C170]/28 border border-[#9E6B12]/25 dark:border-[#E3C170]/35 transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Thờ Phượng Sáng Chúa Nhật</span>
+          </button>
           <button
             type="button"
             onClick={() => onChange({ ...DEFAULT_IDLE_SCREEN })}
@@ -195,32 +206,46 @@ export function IdleScreenEditor({
       </div>
 
       {/* Typography, Alignment & Colors */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-3 border-t border-[var(--app-border)]">
+      <div className="space-y-4 pt-3 border-t border-[var(--app-border)]">
         <div className="space-y-2">
           <span className="block text-xs font-semibold text-[var(--app-muted)]">
-            Phông chữ tiêu đề
+            Phông chữ tiêu đề (kèm phông đặc biệt cho Thờ Phượng Sáng Chúa Nhật)
           </span>
-          <div className="grid grid-cols-2 gap-0.5 p-[3px] rounded-[9px] app-seg-track">
-            <button
-              type="button"
-              onClick={() => update({ titleFont: 'serif' })}
-              className={`py-1.5 text-xs font-medium rounded-[7px] transition-all cursor-pointer ${
-                idle.titleFont === 'serif' ? 'app-seg-thumb font-semibold' : 'text-[var(--app-muted)]'
-              }`}
-            >
-              Cổ điển (Lora)
-            </button>
-            <button
-              type="button"
-              onClick={() => update({ titleFont: 'sans' })}
-              className={`py-1.5 text-xs font-medium rounded-[7px] transition-all cursor-pointer ${
-                idle.titleFont === 'sans' ? 'app-seg-thumb font-semibold' : 'text-[var(--app-muted)]'
-              }`}
-            >
-              SF Pro (Mac)
-            </button>
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+            {IDLE_TITLE_FONT_OPTIONS.map((opt) => {
+              const selected = idle.titleFont === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => update({ titleFont: opt.id })}
+                  className={`flex flex-col items-center justify-center gap-0.5 py-2 px-2 rounded-[10px] border transition-all cursor-pointer ${
+                    selected
+                      ? 'border-[var(--app-accent)] bg-[var(--app-accent-soft)] text-[var(--app-accent-ink)] ring-1 ring-[var(--app-accent)]/35'
+                      : 'border-[var(--app-border)] bg-[var(--app-card-subtle)] text-[var(--app-text)] app-hover'
+                  }`}
+                >
+                  <span
+                    className={`${opt.sampleClass} ${
+                      opt.id === 'script'
+                        ? 'text-[17px] leading-tight font-bold'
+                        : opt.id === 'worship'
+                          ? 'text-[16px] leading-tight font-semibold'
+                          : 'text-[13.5px] leading-tight font-semibold'
+                    }`}
+                  >
+                    Chúa Nhật
+                  </span>
+                  <span className="text-[10.5px] text-[var(--app-muted)] font-medium whitespace-nowrap">
+                    {opt.label}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
 
         <div className="space-y-2">
           <div className="flex items-center justify-between text-xs">
@@ -273,6 +298,7 @@ export function IdleScreenEditor({
             ))}
           </div>
         </div>
+      </div>
       </div>
 
       {/* Text Colors */}

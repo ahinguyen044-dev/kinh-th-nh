@@ -6,6 +6,7 @@ import { FolderWorkspace } from './components/FolderWorkspace';
 import { HymnBulkImportModal } from './components/HymnBulkImportModal';
 import { HymnEditorModal } from './components/HymnEditorModal';
 import { HymnLibrary } from './components/HymnLibrary';
+import { HandwritingScanModal } from './components/HandwritingScanModal';
 import { PptxImportModal } from './components/PptxImportModal';
 import { ProjectionScreen } from './components/ProjectionScreen';
 import { QueuePanel } from './components/QueuePanel';
@@ -13,7 +14,11 @@ import { SelectionCopyBar } from './components/SelectionCopyBar';
 import { SermonEditorModal } from './components/SermonEditorModal';
 import { SermonStudio } from './components/SermonStudio';
 import { ThemeStudio } from './components/ThemeStudio';
+import { QuizPresenter } from './components/QuizPresenter';
+import { QuizStudio } from './components/QuizStudio';
 import { TopBar } from './components/TopBar';
+import { VideoLibrary } from './components/VideoLibrary';
+import { VideoPresenter } from './components/VideoPresenter';
 import { useDualScreenController } from './hooks/useDualScreenController';
 import type {
   BackdropId,
@@ -85,6 +90,21 @@ import {
   saveSermons,
   saveWorkspaceTheme,
 } from './utils/storage';
+import type { BibleQuiz, QuizLiveState } from './types/quiz';
+import {
+  createInitialQuizLiveState,
+  loadQuizzes,
+  mergeMissingSeedQuizzes,
+  saveQuizzes,
+} from './utils/quizLogic';
+import {
+  deleteStoredVideo,
+  importVideoFile,
+  listStoredVideos,
+  updateStoredVideoTitle,
+  type StoredVideoItem,
+  type VideoFitMode,
+} from './utils/videoStore';
 
 export default function App() {
   const { customBackdrops, customMediaUrls, mergeExternalBackdrops } = useCustomBackdrops();
@@ -119,12 +139,46 @@ export default function App() {
   const [hymnBulkImportOpen, setHymnBulkImportOpen] = useState(false);
   const [editingHymn, setEditingHymn] = useState<Hymn | null>(null);
   const [pptxImportOpen, setPptxImportOpen] = useState(false);
+  const [handwritingScanOpen, setHandwritingScanOpen] = useState(false);
 
   // Full-screen PowerPoint / Hymn Deck Presenter state
   const [deckOpen, setDeckOpen] = useState(false);
   const [deckSlideIndex, setDeckSlideIndex] = useState(0);
   const [deckSermonId, setDeckSermonId] = useState<string | null>(null);
   const [ephemeralDeck, setEphemeralDeck] = useState<Sermon | null>(null);
+
+  // Local Video Library & Direct Presenter state (IndexedDB persisted)
+  const [videos, setVideos] = useState<StoredVideoItem[]>([]);
+  const [videoPresenterOpen, setVideoPresenterOpen] = useState(false);
+  const [activeVideoId, setActiveVideoId] = useState<string | null>(null);
+
+  // Bible Quiz & Window-Tile Mystery Reveal state (localStorage persisted)
+  const [quizzes, setQuizzes] = useState<BibleQuiz[]>(() => loadQuizzes());
+  const [activeQuizId, setActiveQuizId] = useState<string>(
+    () => loadQuizzes()[0]?.id ?? ''
+  );
+  const [quizLiveState, setQuizLiveState] = useState<QuizLiveState>(() => {
+    const first = loadQuizzes()[0];
+    return first
+      ? createInitialQuizLiveState(first)
+      : {
+          quizId: '',
+          openedTileNumbers: [],
+          activeTileNumber: null,
+          activeTileAnswerRevealed: false,
+          secretWordRevealed: false,
+          showWordSlots: true,
+          questionIndex: 0,
+          revealedHintsCount: 0,
+          questionAnswerRevealed: false,
+          showScoreboard: false,
+          teams: [
+            { id: 'team-a', name: 'Đội 1', score: 0 },
+            { id: 'team-b', name: 'Đội 2', score: 0 },
+          ],
+        };
+  });
+  const [quizPresenterOpen, setQuizPresenterOpen] = useState(false);
 
   // Full-screen Projection state
   const [projectionOpen, setProjectionOpen] = useState(false);
@@ -193,6 +247,21 @@ export default function App() {
     };
   }, []);
 
+  // Hydrate persisted video library metadata from IndexedDB
+  useEffect(() => {
+    let active = true;
+    void listStoredVideos()
+      .then((items) => {
+        if (active) setVideos(items);
+      })
+      .catch(() => {
+        // Ignore IndexedDB unavailability in restricted environments
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   // Debounced auto-save to the linked local computer folder when permission is granted
   useEffect(() => {
     if (!localDirHandle || !autoSaveLocal || localPermission !== 'granted') return;
@@ -224,6 +293,25 @@ export default function App() {
   useEffect(() => {
     saveBibleTranslation(translation);
   }, [translation]);
+
+  useEffect(() => {
+    saveQuizzes(quizzes);
+  }, [quizzes]);
+
+  // Keep Screen 2 synced live whenever the host controls or edits the currently projected quiz
+  useEffect(() => {
+    if (
+      !dualScreen.isConnected ||
+      dualScreen.projectorState.payload.kind !== 'quiz'
+    ) {
+      return;
+    }
+    const targetQuiz = quizzes.find((q) => q.id === quizLiveState.quizId);
+    if (!targetQuiz) return;
+    if (dualScreen.projectorState.payload.quizId !== targetQuiz.id) return;
+    dualScreen.projectQuiz(targetQuiz, quizLiveState);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quizLiveState, quizzes]);
 
   const openProjectionForRef = useCallback(
     async (
@@ -1014,6 +1102,224 @@ export default function App() {
     [showToast]
   );
 
+  const handleImportVideoFiles = useCallback(
+    async (files: FileList | File[]) => {
+      const list = Array.from(files);
+      if (list.length === 0) return;
+      let okCount = 0;
+      let lastError: string | null = null;
+      const added: StoredVideoItem[] = [];
+      for (const file of list) {
+        try {
+          const item = await importVideoFile(file);
+          added.push(item);
+          okCount += 1;
+        } catch (err) {
+          lastError = err instanceof Error ? err.message : 'Không thể nhập video.';
+        }
+      }
+      if (added.length > 0) {
+        setVideos((prev) => [...added.reverse(), ...prev]);
+        setActiveTab('videos');
+      }
+      if (okCount > 0 && lastError) {
+        showToast(`Đã nhập ${okCount} video. Một số tệp lỗi: ${lastError}`);
+      } else if (okCount > 0) {
+        showToast(`Đã nhập ${okCount} video vào thư viện.`);
+      } else if (lastError) {
+        showToast(lastError);
+      }
+    },
+    [showToast]
+  );
+
+  const handleRenameVideo = useCallback(
+    async (id: string, title: string) => {
+      const updated = await updateStoredVideoTitle(id, title);
+      if (!updated) return;
+      setVideos((prev) => prev.map((v) => (v.id === id ? updated : v)));
+      if (
+        dualScreen.isConnected &&
+        dualScreen.projectorState.payload.kind === 'video' &&
+        dualScreen.projectorState.payload.videoId === id
+      ) {
+        dualScreen.updateVideoPlayback({ title: updated.title }, false);
+      }
+      showToast(`Đã đổi tên video thành "${updated.title}".`);
+    },
+    [dualScreen, showToast]
+  );
+
+  const handleDeleteVideo = useCallback(
+    async (id: string) => {
+      await deleteStoredVideo(id);
+      setVideos((prev) => prev.filter((v) => v.id !== id));
+      if (activeVideoId === id) {
+        setVideoPresenterOpen(false);
+        setActiveVideoId(null);
+      }
+      if (
+        dualScreen.projectorState.payload.kind === 'video' &&
+        dualScreen.projectorState.payload.videoId === id
+      ) {
+        dualScreen.clearProjector();
+      }
+      showToast('Đã xóa video khỏi thư viện.');
+    },
+    [activeVideoId, dualScreen, showToast]
+  );
+
+  const handlePresentVideo = useCallback(
+    (
+      video: StoredVideoItem,
+      opts?: {
+        startAt?: number;
+        muted?: boolean;
+        volume?: number;
+        loop?: boolean;
+        fit?: VideoFitMode;
+        playing?: boolean;
+      }
+    ) => {
+      if (dualScreen.shouldUseSecondScreen) {
+        const openingNow = !dualScreen.isConnected;
+        setProjectionOpen(false);
+        setDeckOpen(false);
+        setVideoPresenterOpen(false);
+        dualScreen.projectVideo(video, {
+          currentTime: opts?.startAt ?? 0,
+          muted: opts?.muted ?? false,
+          volume: opts?.volume ?? 1,
+          loop: opts?.loop ?? false,
+          fit: opts?.fit ?? 'contain',
+          playing: opts?.playing ?? true,
+        });
+        if (openingNow) {
+          dualScreen.ensureProjectorOpen();
+        }
+        showToast(
+          openingNow
+            ? `Đang mở màn 2 và phát video: ${video.title}`
+            : `Đang chiếu video lên màn 2: ${video.title}`
+        );
+        return;
+      }
+      setProjectionOpen(false);
+      setDeckOpen(false);
+      setActiveVideoId(video.id);
+      setVideoPresenterOpen(true);
+    },
+    [dualScreen, showToast]
+  );
+
+  const handleSelectQuiz = useCallback(
+    (id: string) => {
+      setActiveQuizId(id);
+      const found = quizzes.find((q) => q.id === id);
+      if (found) {
+        setQuizLiveState((prev) =>
+          prev.quizId === id ? prev : createInitialQuizLiveState(found)
+        );
+      }
+    },
+    [quizzes]
+  );
+
+  const handleSaveQuiz = useCallback((updated: BibleQuiz) => {
+    setQuizzes((prev) => {
+      const exists = prev.some((q) => q.id === updated.id);
+      return exists
+        ? prev.map((q) => (q.id === updated.id ? updated : q))
+        : [updated, ...prev];
+    });
+    setQuizLiveState((prev) =>
+      prev.quizId === updated.id ? prev : createInitialQuizLiveState(updated)
+    );
+  }, []);
+
+  const handleDeleteQuiz = useCallback(
+    (id: string) => {
+      setQuizzes((prev) => {
+        const next = prev.filter((q) => q.id !== id);
+        if (activeQuizId === id) {
+          setActiveQuizId(next[0]?.id ?? '');
+          if (next[0]) setQuizLiveState(createInitialQuizLiveState(next[0]));
+        }
+        return next;
+      });
+      if (
+        dualScreen.projectorState.payload.kind === 'quiz' &&
+        dualScreen.projectorState.payload.quizId === id
+      ) {
+        dualScreen.clearProjector();
+      }
+      if (quizLiveState.quizId === id) {
+        setQuizPresenterOpen(false);
+      }
+      showToast('Đã xóa bộ câu đố Kinh Thánh.');
+    },
+    [activeQuizId, dualScreen, quizLiveState.quizId, showToast]
+  );
+
+  const handleImportMissingSeeds = useCallback(() => {
+    setQuizzes((prev) => {
+      const merged = mergeMissingSeedQuizzes(prev);
+      const added = merged.length - prev.length;
+      if (added > 0) {
+        showToast(`Đã nạp thêm ${added} bộ câu đố Kinh Thánh mẫu.`);
+      } else {
+        showToast('Kho câu đố đã có đầy đủ các bộ mẫu.');
+      }
+      return merged;
+    });
+  }, [showToast]);
+
+  const handlePresentQuiz = useCallback(
+    (quiz: BibleQuiz) => {
+      const nextLive =
+        quizLiveState.quizId === quiz.id
+          ? quizLiveState
+          : createInitialQuizLiveState(quiz);
+      setActiveQuizId(quiz.id);
+      setQuizLiveState(nextLive);
+      if (dualScreen.shouldUseSecondScreen) {
+        const openingNow = !dualScreen.isConnected;
+        setProjectionOpen(false);
+        setDeckOpen(false);
+        setVideoPresenterOpen(false);
+        setQuizPresenterOpen(false);
+        dualScreen.projectQuiz(quiz, nextLive);
+        if (openingNow) {
+          dualScreen.ensureProjectorOpen();
+        }
+        showToast(
+          openingNow
+            ? `Đang mở màn 2 và chiếu đố vui: ${quiz.title}`
+            : `Đang chiếu đố vui lên màn 2: ${quiz.title}`
+        );
+        return;
+      }
+      setProjectionOpen(false);
+      setDeckOpen(false);
+      setVideoPresenterOpen(false);
+      setQuizPresenterOpen(true);
+    },
+    [dualScreen, quizLiveState, showToast]
+  );
+
+  const handleProjectBibleRefFromQuiz = useCallback(
+    (refLabel: string) => {
+      const parsed = parseBibleReference(refLabel);
+      if (parsed) {
+        setQuizPresenterOpen(false);
+        void openProjectionForRef(parsed, []);
+      } else {
+        showToast(`Không nhận diện được địa chỉ Kinh Thánh: ${refLabel}`);
+      }
+    },
+    [openProjectionForRef, showToast]
+  );
+
   const handleAddToQueue = useCallback(
     (ref: ParsedReference, note?: string) => {
       setQueue((prev) => [
@@ -1150,6 +1456,7 @@ export default function App() {
               setActiveSermonId(sermonId);
               setActiveTab('sermons');
             }}
+            onImportPptx={() => setPptxImportOpen(true)}
             onExportPptx={(sermon) => void handleExportSermonPptx(sermon)}
             onProjectReference={(ref, ctx) => void openProjectionForRef(ref, ctx)}
             onPickLocalFolder={() => void handlePickLocalFolder()}
@@ -1177,6 +1484,7 @@ export default function App() {
               setEditorOpen(true);
             }}
             onImportPptx={() => setPptxImportOpen(true)}
+            onScanHandwriting={() => setHandwritingScanOpen(true)}
             onExportPptx={(sermon) => void handleExportSermonPptx(sermon)}
             onPresentDeck={handlePresentDeck}
             onUpdateSlideStyle={handleUpdateSlideStyle}
@@ -1226,6 +1534,53 @@ export default function App() {
             onPresentHymn={handlePresentHymn}
             onExportHymnPptx={(hymn) => void handleExportHymnPptx(hymn)}
             onProjectReference={(ref) => void openProjectionForRef(ref, [])}
+          />
+        )}
+
+        {activeTab === 'videos' && (
+          <VideoLibrary
+            videos={videos}
+            activeProjectingVideoId={
+              dualScreen.isConnected &&
+              dualScreen.projectorState.payload.kind === 'video'
+                ? dualScreen.projectorState.payload.videoId
+                : null
+            }
+            projectingPlaying={
+              dualScreen.isConnected &&
+              dualScreen.projectorState.payload.kind === 'video'
+                ? dualScreen.projectorState.payload.playing
+                : false
+            }
+            onImportFiles={handleImportVideoFiles}
+            onRenameVideo={handleRenameVideo}
+            onDeleteVideo={handleDeleteVideo}
+            onPresentVideo={handlePresentVideo}
+            onSyncPlayback={(patch, bumpSeq) =>
+              dualScreen.updateVideoPlayback(patch, bumpSeq)
+            }
+            onNotify={showToast}
+          />
+        )}
+
+        {activeTab === 'quiz' && (
+          <QuizStudio
+            quizzes={quizzes}
+            activeQuizId={activeQuizId}
+            liveState={quizLiveState}
+            isProjectingQuizOnScreen2={
+              dualScreen.isConnected &&
+              dualScreen.projectorState.payload.kind === 'quiz' &&
+              dualScreen.projectorState.payload.quizId === activeQuizId
+            }
+            onSelectQuiz={handleSelectQuiz}
+            onSaveQuiz={handleSaveQuiz}
+            onDeleteQuiz={handleDeleteQuiz}
+            onImportMissingSeeds={handleImportMissingSeeds}
+            onChangeLiveState={setQuizLiveState}
+            onPresentQuiz={handlePresentQuiz}
+            onProjectBibleRef={handleProjectBibleRefFromQuiz}
+            onNotify={showToast}
           />
         )}
 
@@ -1298,6 +1653,28 @@ export default function App() {
         translation={translation}
         onClose={() => setPptxImportOpen(false)}
         onImport={handleImportPptx}
+      />
+
+      <HandwritingScanModal
+        open={handwritingScanOpen}
+        mode="standalone"
+        onClose={() => setHandwritingScanOpen(false)}
+        onCreateSermon={({ title, mainReference, content }) => {
+          const todayLabel = new Intl.DateTimeFormat('vi-VN', {
+            weekday: 'long',
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+          }).format(new Date());
+          handleSaveSermon({
+            title,
+            speaker: 'Mục sư Hội Thánh',
+            date: todayLabel,
+            mainReference,
+            summary: 'Tạo từ ảnh chụp chữ viết tay',
+            content,
+          });
+        }}
       />
 
       {deckOpen && !projectionOpen && (() => {
@@ -1379,32 +1756,76 @@ export default function App() {
         />
       )}
 
-      {dualScreen.isConnected && !projectionOpen && !deckOpen && (
-        <DualScreenBar
-          state={dualScreen.projectorState}
-          totalSteps={dualScreen.totalSteps}
-          canMoveToSecondary={
-            dualScreen.isElectron
-              ? dualScreen.hasSecondaryDisplay
-              : dualScreen.supportsWebExtend
-          }
-          onMoveToSecondary={() => void dualScreen.moveProjectorToSecondary()}
-          onStep={dualScreen.stepSlide}
-          onToggleHideText={dualScreen.toggleHideText}
-          onToggleBlackout={dualScreen.toggleBlackout}
-          onToggleWhiteout={dualScreen.toggleWhiteout}
-          onClear={dualScreen.clearProjector}
-          onZoomChange={(nextScale) =>
-            dualScreen.setProjectorZoom(nextScale, (scale) =>
-              handleUpdateSettings({ fontScale: scale })
-            )
-          }
-          onUpdateSettings={handleUpdateSettings}
-          onUpdateBiblePayload={dualScreen.updateBiblePayload}
-          onResetBibleText={dualScreen.resetBiblePayload}
-          onClose={() => void dualScreen.closeProjector()}
-        />
-      )}
+      {videoPresenterOpen && !projectionOpen && !deckOpen && (() => {
+        const activeVideo =
+          videos.find((v) => v.id === activeVideoId) ?? videos[0];
+        if (!activeVideo) return null;
+        return (
+          <VideoPresenter
+            video={activeVideo}
+            playlist={videos}
+            onSelectVideo={(next) => setActiveVideoId(next.id)}
+            onClose={() => setVideoPresenterOpen(false)}
+          />
+        );
+      })()}
+
+      {quizPresenterOpen && !projectionOpen && !deckOpen && !videoPresenterOpen && (() => {
+        const activeQuiz =
+          quizzes.find((q) => q.id === activeQuizId) ?? quizzes[0];
+        if (!activeQuiz) return null;
+        return (
+          <QuizPresenter
+            quiz={activeQuiz}
+            liveState={
+              quizLiveState.quizId === activeQuiz.id
+                ? quizLiveState
+                : createInitialQuizLiveState(activeQuiz)
+            }
+            onChangeLiveState={setQuizLiveState}
+            onProjectBibleRef={handleProjectBibleRefFromQuiz}
+            onClose={() => setQuizPresenterOpen(false)}
+          />
+        );
+      })()}
+
+      {dualScreen.isConnected &&
+        !projectionOpen &&
+        !deckOpen &&
+        !videoPresenterOpen &&
+        !quizPresenterOpen && (
+          <DualScreenBar
+            state={dualScreen.projectorState}
+            totalSteps={dualScreen.totalSteps}
+            canMoveToSecondary={
+              dualScreen.isElectron
+                ? dualScreen.hasSecondaryDisplay
+                : dualScreen.supportsWebExtend
+            }
+            onMoveToSecondary={() => void dualScreen.moveProjectorToSecondary()}
+            onStep={dualScreen.stepSlide}
+            onToggleHideText={dualScreen.toggleHideText}
+            onToggleBlackout={dualScreen.toggleBlackout}
+            onToggleWhiteout={dualScreen.toggleWhiteout}
+            onClear={dualScreen.clearProjector}
+            onZoomChange={(nextScale) =>
+              dualScreen.setProjectorZoom(nextScale, (scale) =>
+                handleUpdateSettings({ fontScale: scale })
+              )
+            }
+            onUpdateSettings={handleUpdateSettings}
+            onUpdateBiblePayload={dualScreen.updateBiblePayload}
+            onResetBibleText={dualScreen.resetBiblePayload}
+            onUpdateVideoPlayback={dualScreen.updateVideoPlayback}
+            onOpenQuizControls={() => {
+              if (dualScreen.projectorState.payload.kind === 'quiz') {
+                setActiveQuizId(dualScreen.projectorState.payload.quizId);
+              }
+              setActiveTab('quiz');
+            }}
+            onClose={() => void dualScreen.closeProjector()}
+          />
+        )}
 
       <SelectionCopyBar />
 

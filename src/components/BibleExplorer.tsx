@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Check, Copy, ListPlus, Presentation, Search } from 'lucide-react';
 import { BIBLE_BOOKS } from '../data/books';
+import { useVietnameseSpeech } from '../hooks/useVietnameseSpeech';
 import type {
   BibleTranslation,
   ParsedReference,
@@ -14,7 +15,9 @@ import {
   parseBibleReference,
 } from '../utils/bibleParser';
 import { copyTextToClipboard, hasActiveTextSelection } from '../utils/clipboard';
+import { parseSpokenBibleReference } from '../utils/voiceBible';
 import { TranslationSwitch } from './TranslationSwitch';
+import { VoiceMicButton } from './VoiceMicButton';
 
 interface BibleExplorerProps {
   translation: BibleTranslation;
@@ -97,15 +100,7 @@ export function BibleExplorer({
     setRangeEnd(null);
   };
 
-  const handleSearch = (e: FormEvent) => {
-    e.preventDefault();
-    const parsed = parseBibleReference(searchInput);
-    if (!parsed) {
-      setSearchError(
-        'Không nhận ra địa chỉ. Ví dụ: Phi-líp 4:13, Y-Yôhan 3:16, Châm-ngôn 3:5-6'
-      );
-      return;
-    }
+  const applyAndProjectRef = (parsed: ParsedReference) => {
     setSearchError('');
     const book = BIBLE_BOOKS.find((b) => b.nr === parsed.bookNr);
     if (book) {
@@ -121,6 +116,35 @@ export function BibleExplorer({
       }
     }
     onProjectReference(parsed, []);
+  };
+
+  const voiceSearch = useVietnameseSpeech({
+    continuous: false,
+    onFinalTranscript: (spoken) => {
+      setSearchInput(spoken);
+      const parsed = parseSpokenBibleReference(spoken);
+      if (!parsed) {
+        setSearchError(
+          `Chưa nhận ra địa chỉ từ "${spoken}". Hãy nói VD: "Giăng 3 câu 16" hoặc "Thi thiên 23 câu 1 đến 6"`
+        );
+        return;
+      }
+      setSearchInput(parsed.canonicalLabel);
+      applyAndProjectRef(parsed);
+    },
+    onError: (msg) => setSearchError(msg),
+  });
+
+  const handleSearch = (e: FormEvent) => {
+    e.preventDefault();
+    const parsed = parseBibleReference(searchInput) ?? parseSpokenBibleReference(searchInput);
+    if (!parsed) {
+      setSearchError(
+        'Không nhận ra địa chỉ. Ví dụ: Phi-líp 4:13, Y-Yôhan 3:16, Châm-ngôn 3:5-6'
+      );
+      return;
+    }
+    applyAndProjectRef(parsed);
   };
 
   const handleVerseClick = (verseNum: number) => {
@@ -221,6 +245,16 @@ export function BibleExplorer({
               placeholder="VD: Y-Yôhan 3:16, Châm-ngôn 3:5-6, Rm 8:28"
               className="flex-1 min-w-0 bg-transparent text-sm text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#86868B] outline-none"
             />
+            <VoiceMicButton
+              listening={voiceSearch.listening}
+              supported={voiceSearch.supported}
+              label="Nói"
+              activeLabel="Dừng"
+              ariaLabel="Tìm kiếm địa chỉ Kinh Thánh bằng giọng nói"
+              size="xs"
+              onClick={voiceSearch.toggle}
+              title="Đọc tiếng Việt (VD: Thi thiên 23 câu 1 đến 6)"
+            />
             <button
               type="submit"
               className="px-4 py-1.5 text-xs font-semibold rounded-[8px] bg-[#007AFF] text-white hover:bg-[#0066D6] dark:bg-[#0A84FF] dark:hover:bg-[#409CFF] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
@@ -228,6 +262,13 @@ export function BibleExplorer({
               Chiếu ngay
             </button>
           </div>
+          {voiceSearch.listening && (
+            <p aria-live="polite" className="text-xs text-rose-600 dark:text-rose-400">
+              {voiceSearch.interimText
+                ? `Đang nghe: “${voiceSearch.interimText}…”`
+                : 'Hãy đọc địa chỉ Kinh Thánh (VD: "Giăng 3 câu 16", "Thi thiên 23 câu 1 đến 6")…'}
+            </p>
+          )}
           {searchError && (
             <p role="alert" className="text-xs text-[#FF3B30] dark:text-[#FF453A]">
               {searchError}

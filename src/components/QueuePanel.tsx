@@ -1,8 +1,11 @@
 import { useState, type FormEvent } from 'react';
 import { ArrowDown, ArrowUp, Plus, Presentation, Trash2 } from 'lucide-react';
+import { useVietnameseSpeech } from '../hooks/useVietnameseSpeech';
 import type { BibleTranslation, ParsedReference, QueueItem } from '../types/bible';
 import { getCachedVersePreview } from '../utils/bibleApi';
 import { parseBibleReference } from '../utils/bibleParser';
+import { parseSpokenBibleReference } from '../utils/voiceBible';
+import { VoiceMicButton } from './VoiceMicButton';
 
 interface QueuePanelProps {
   queue: QueueItem[];
@@ -31,9 +34,25 @@ export function QueuePanel({
     .map((item) => parseBibleReference(item.reference))
     .filter((r): r is ParsedReference => Boolean(r));
 
+  const voiceAdd = useVietnameseSpeech({
+    continuous: false,
+    onFinalTranscript: (spoken) => {
+      setRefInput(spoken);
+      const parsed = parseSpokenBibleReference(spoken);
+      if (!parsed) {
+        setError(`Chưa nhận ra địa chỉ từ "${spoken}". Ví dụ: "Rô-ma 8 câu 28"`);
+        return;
+      }
+      setError('');
+      onAddItem(parsed, noteInput.trim() || undefined);
+      setRefInput('');
+    },
+    onError: (msg) => setError(msg),
+  });
+
   const handleAdd = (e: FormEvent) => {
     e.preventDefault();
-    const parsed = parseBibleReference(refInput);
+    const parsed = parseBibleReference(refInput) ?? parseSpokenBibleReference(refInput);
     if (!parsed) {
       setError(
         'Không nhận ra địa chỉ Kinh Thánh. Ví dụ: Giăng 3:16, Y-Yôhan 3:16, Thi-thiên 23:1-6'
@@ -88,7 +107,7 @@ export function QueuePanel({
         onSubmit={handleAdd}
         className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-3 items-start app-card border rounded-[16px] p-4"
       >
-        <div>
+        <div className="flex items-center gap-1.5">
           <label htmlFor="queue-ref-input" className="sr-only">
             Địa chỉ Kinh Thánh
           </label>
@@ -101,7 +120,16 @@ export function QueuePanel({
               if (error) setError('');
             }}
             placeholder="Địa chỉ (VD: Rô-ma 8:28, Y-Yôhan 3:16)"
-            className="w-full px-3.5 py-2 text-sm rounded-[10px] bg-black/[0.045] dark:bg-white/[0.08] border border-transparent focus:border-[#007AFF]/60 focus:bg-white dark:focus:bg-[#1C1C1E] text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#86868B] outline-none transition-colors"
+            className="flex-1 min-w-0 px-3.5 py-2 text-sm rounded-[10px] bg-black/[0.045] dark:bg-white/[0.08] border border-transparent focus:border-[#007AFF]/60 focus:bg-white dark:focus:bg-[#1C1C1E] text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#86868B] outline-none transition-colors"
+          />
+          <VoiceMicButton
+            listening={voiceAdd.listening}
+            supported={voiceAdd.supported}
+            compact
+            size="sm"
+            ariaLabel="Thêm địa chỉ Kinh Thánh bằng giọng nói"
+            title="Nói địa chỉ câu Kinh Thánh để thêm ngay vào danh sách"
+            onClick={voiceAdd.toggle}
           />
         </div>
         <div>

@@ -184,8 +184,8 @@ export function ThemePicker({
           }}
           className="w-3.5 h-3.5 rounded-full border border-black/15 dark:border-white/20 shrink-0"
         />
-        <span className="hidden xl:inline">{activeMeta.name}</span>
-        <Palette className="w-3.5 h-3.5 text-[var(--app-muted)] xl:hidden" aria-hidden="true" />
+        <span className="hidden 2xl:inline">{activeMeta.name}</span>
+        <Palette className="w-3.5 h-3.5 text-[var(--app-muted)] 2xl:hidden" aria-hidden="true" />
       </button>
 
       {open && (

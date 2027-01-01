@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Maximize2, Minimize2, X } from 'lucide-react';
+import { Maximize2, Minimize2, Volume2, X } from 'lucide-react';
 import { BACKDROP_OPTIONS } from '../data/backdrops';
 import { useCustomBackdrops } from '../context/CustomBackdropContext';
+import { useVideoObjectUrl } from '../hooks/useVideoObjectUrl';
 import type { SermonSlide } from '../types/bible';
 import type { ProjectorState, ScreenBounds } from '../types/projector';
 import { chunkVersesIntoSlides } from '../utils/bibleParser';
 import { IdleScreenCanvas } from './IdleScreenCanvas';
+import { QuizStageView } from './QuizStageView';
 import { useSlideMediaUrls } from '../utils/mediaStore';
 import {
   createProjectorTransport,
@@ -250,6 +252,46 @@ export function ProjectorReceiver() {
   const { payload, settings, translation, deckZoom, blackout, whiteout, hideText } =
     state;
   const globalBackdrop = resolveBackdrop(settings.backdropId);
+
+  // Synced video playback on Screen 2
+  const activeVideoPayload = payload.kind === 'video' ? payload : null;
+  const { url: videoUrl, error: videoError } = useVideoObjectUrl(
+    activeVideoPayload?.videoId ?? null
+  );
+  const videoElRef = useRef<HTMLVideoElement | null>(null);
+  const lastPlaybackSeqRef = useRef<number>(-1);
+  const [videoNeedsGesture, setVideoNeedsGesture] = useState(false);
+
+  useEffect(() => {
+    const el = videoElRef.current;
+    if (!el || !activeVideoPayload || !videoUrl) return;
+
+    el.muted = activeVideoPayload.muted;
+    el.volume = Math.min(1, Math.max(0, activeVideoPayload.volume));
+    el.loop = activeVideoPayload.loop;
+
+    const seqChanged = lastPlaybackSeqRef.current !== activeVideoPayload.playbackSeq;
+    const drift = Math.abs(el.currentTime - activeVideoPayload.currentTime);
+    if (seqChanged || drift > 1.3) {
+      try {
+        el.currentTime = activeVideoPayload.currentTime;
+      } catch {
+        // Metadata not yet ready; will re-attempt on loadedmetadata
+      }
+      lastPlaybackSeqRef.current = activeVideoPayload.playbackSeq;
+    }
+
+    if (activeVideoPayload.playing && !blackout && !whiteout) {
+      const p = el.play();
+      if (p && typeof p.catch === 'function') {
+        p.then(() => setVideoNeedsGesture(false)).catch(() => {
+          setVideoNeedsGesture(true);
+        });
+      }
+    } else {
+      el.pause();
+    }
+  }, [activeVideoPayload, videoUrl, blackout, whiteout]);
 
   const deckSlides: SermonSlide[] = useMemo(
     () => (payload.kind === 'slide' ? payload.slides : []),
@@ -558,13 +600,70 @@ export function ProjectorReceiver() {
             ? deckZoom > 1.25
               ? 'items-start'
               : verticalAlignClass
-            : payload.kind === 'idle'
+            : payload.kind === 'idle' || payload.kind === 'video' || payload.kind === 'quiz'
               ? 'items-stretch p-0'
               : bibleIsFull
                 ? 'items-center py-3 sm:py-5'
                 : 'items-center py-8'
         }`}
       >
+        {payload.kind === 'quiz' && <QuizStageView payload={payload} />}
+
+        {payload.kind === 'video' && (
+          <div className="relative w-full h-full bg-black flex items-center justify-center overflow-hidden">
+            {videoError ? (
+              <p className="text-sm text-[#F4F1EA]/85 px-6 text-center">{videoError}</p>
+            ) : videoUrl ? (
+              <video
+                ref={videoElRef}
+                src={videoUrl}
+                playsInline
+                muted={payload.muted}
+                loop={payload.loop}
+                onLoadedMetadata={(e) => {
+                  const v = e.currentTarget;
+                  if (payload.currentTime > 0) {
+                    try {
+                      v.currentTime = payload.currentTime;
+                    } catch {
+                      // Ignore seek error before ready
+                    }
+                  }
+                  v.muted = payload.muted;
+                  v.volume = Math.min(1, Math.max(0, payload.volume));
+                  if (payload.playing && !blackout && !whiteout) {
+                    void v.play().catch(() => setVideoNeedsGesture(true));
+                  }
+                }}
+                className={`w-full h-full ${
+                  payload.fit === 'cover' ? 'object-cover' : 'object-contain'
+                }`}
+              />
+            ) : (
+              <p className="text-sm text-[#F4F1EA]/70">Đang tải video...</p>
+            )}
+            {videoNeedsGesture && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  const v = videoElRef.current;
+                  if (!v) return;
+                  v.muted = false;
+                  void v.play().then(() => setVideoNeedsGesture(false)).catch(() => {
+                    v.muted = true;
+                    void v.play().then(() => setVideoNeedsGesture(false));
+                  });
+                }}
+                className="fixed bottom-16 left-1/2 -translate-x-1/2 z-40 inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-medium rounded-full bg-[#1D1D1F]/90 text-white border border-white/20 shadow-2xl cursor-pointer"
+              >
+                <Volume2 className="w-4 h-4" aria-hidden="true" />
+                <span>Bấm 1 lần để phát video có âm thanh trên màn 2</span>
+              </button>
+            )}
+          </div>
+        )}
+
         {payload.kind === 'idle' && (
           <IdleScreenCanvas
             config={settings.idleScreen}

@@ -17,10 +17,12 @@ import {
   Play,
   Plus,
   Presentation,
+  ScanText,
   Search,
   Trash2,
   Type,
 } from 'lucide-react';
+import { useVietnameseSpeech } from '../hooks/useVietnameseSpeech';
 import type {
   BibleTranslation,
   ParsedReference,
@@ -60,6 +62,8 @@ import {
   type SlideLayoutMode,
 } from '../utils/storage';
 import { isDarkWorkspaceTheme } from '../utils/themes';
+import { parseSpokenBibleReference } from '../utils/voiceBible';
+import { VoiceMicButton } from './VoiceMicButton';
 
 interface SermonStudioProps {
   sermons: Sermon[];
@@ -72,6 +76,7 @@ interface SermonStudioProps {
   onSelectSermon: (id: string) => void;
   onNewSermon: () => void;
   onImportPptx: () => void;
+  onScanHandwriting: () => void;
   onExportPptx: (sermon: Sermon) => void;
   onPresentDeck: (sermon: Sermon, startIndex?: number) => void;
   onUpdateSlideStyle: (
@@ -114,6 +119,7 @@ export function SermonStudio({
   onSelectSermon,
   onNewSermon,
   onImportPptx,
+  onScanHandwriting,
   onExportPptx,
   onPresentDeck,
   onUpdateSlideStyle,
@@ -176,9 +182,25 @@ export function SermonStudio({
     return extractUniqueReferencesFromSermon(combined);
   }, [activeSermon]);
 
+  const voiceLookup = useVietnameseSpeech({
+    continuous: false,
+    onFinalTranscript: (spoken) => {
+      setQuickQuery(spoken);
+      const parsed = parseSpokenBibleReference(spoken);
+      if (!parsed) {
+        setQuickError(`Chưa nhận ra địa chỉ từ "${spoken}". Ví dụ: "Giăng 3 câu 16"`);
+        return;
+      }
+      setQuickError('');
+      setQuickQuery(parsed.canonicalLabel);
+      onProjectReference(parsed, sermonRefs);
+    },
+    onError: (msg) => setQuickError(msg),
+  });
+
   const handleQuickJump = (e: FormEvent) => {
     e.preventDefault();
-    const parsed = parseBibleReference(quickQuery);
+    const parsed = parseBibleReference(quickQuery) ?? parseSpokenBibleReference(quickQuery);
     if (!parsed) {
       setQuickError('Chưa nhận ra địa chỉ. Ví dụ: Giăng 3:16, Rm 8:28, Thi 23:1-6');
       return;
@@ -216,6 +238,15 @@ export function SermonStudio({
                 placeholder="VD: Giăng 3:16"
                 className="flex-1 min-w-0 bg-transparent text-[13px] text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#86868B] outline-none"
               />
+              <VoiceMicButton
+                listening={voiceLookup.listening}
+                supported={voiceLookup.supported}
+                compact
+                size="xs"
+                ariaLabel="Tìm địa chỉ Kinh Thánh bằng giọng nói"
+                title="Đọc địa chỉ câu Kinh Thánh (VD: Giăng 3 câu 16)"
+                onClick={voiceLookup.toggle}
+              />
               <button
                 type="submit"
                 className="text-xs font-semibold app-accent-text hover:opacity-75 whitespace-nowrap shrink-0 cursor-pointer"
@@ -223,6 +254,13 @@ export function SermonStudio({
                 Chiếu
               </button>
             </div>
+            {voiceLookup.listening && (
+              <p aria-live="polite" className="text-[11px] text-rose-600 dark:text-rose-400">
+                {voiceLookup.interimText
+                  ? `Đang nghe: “${voiceLookup.interimText}…”`
+                  : 'Hãy nói địa chỉ (VD: Giăng 3 câu 16)…'}
+              </p>
+            )}
             {quickError && (
               <p role="alert" className="text-xs text-[#FF3B30] dark:text-[#FF453A]">
                 {quickError}
@@ -288,14 +326,25 @@ export function SermonStudio({
               })}
             </div>
 
-            <button
-              type="button"
-              onClick={onImportPptx}
-              className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium rounded-[10px] border border-black/[0.09] dark:border-white/[0.12] bg-white/80 dark:bg-white/[0.06] text-[#1D1D1F] dark:text-[#E5E5EA] hover:bg-white dark:hover:bg-white/[0.12] transition-colors cursor-pointer whitespace-nowrap"
-            >
-              <FileUp className="w-3.5 h-3.5 app-accent-text shrink-0" aria-hidden="true" />
-              <span>Nhập từ PowerPoint (.pptx)</span>
-            </button>
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={onImportPptx}
+                className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium rounded-[10px] border border-black/[0.09] dark:border-white/[0.12] bg-white/80 dark:bg-white/[0.06] text-[#1D1D1F] dark:text-[#E5E5EA] hover:bg-white dark:hover:bg-white/[0.12] transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <FileUp className="w-3.5 h-3.5 app-accent-text shrink-0" aria-hidden="true" />
+                <span>Nhập từ PowerPoint (.pptx)</span>
+              </button>
+              <button
+                type="button"
+                onClick={onScanHandwriting}
+                title="Quét ảnh chụp chữ viết tay hoặc bảng biểu thành văn bản / Excel kẻ ô"
+                className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium rounded-[10px] border border-black/[0.09] dark:border-white/[0.12] bg-white/80 dark:bg-white/[0.06] text-[#1D1D1F] dark:text-[#E5E5EA] hover:bg-white dark:hover:bg-white/[0.12] transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <ScanText className="w-3.5 h-3.5 app-accent-text shrink-0" aria-hidden="true" />
+                <span>Quét chữ / bảng Excel</span>
+              </button>
+            </div>
           </div>
 
           <div className="pt-3.5 border-t border-[var(--app-border)] space-y-2">
