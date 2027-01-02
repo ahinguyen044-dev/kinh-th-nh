@@ -37,19 +37,48 @@ jobs:
         run: |
           $targetVer = ""
           if ("${{ github.event_name }}" -eq "workflow_dispatch" -and "${{ github.event.inputs.version }}" -ne "") {
-            $targetVer = "${{ github.event.inputs.version }}".TrimStart("v")
+            $targetVer = "${{ github.event.inputs.version }}".Trim().TrimStart("v")
           } elseif ("${{ github.ref_type }}" -eq "tag") {
-            $targetVer = "${{ github.ref_name }}".TrimStart("v")
+            $targetVer = "${{ github.ref_name }}".Trim().TrimStart("v")
           }
           if ($targetVer -ne "") {
             Write-Host "Setting package version to $targetVer"
             npm version $targetVer --no-git-tag-version --allow-same-version
           }
+          $pkgVer = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          "APP_VERSION=$pkgVer" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          Write-Host "Final APP_VERSION=$pkgVer"
 
       - name: Build web bundle
         run: npm run build
 
-      - name: Package and publish Windows EXE to GitHub Releases
+      - name: Package Windows EXE (NSIS + Portable + latest.yml)
+        run: npx electron-builder --win --config electron-builder.json --publish never
+
+      - name: Verify release artifacts
+        shell: pwsh
+        run: |
+          Get-ChildItem release | Format-Table Name, Length -AutoSize
+          if (-not (Test-Path "release/latest.yml")) {
+            Write-Error "Missing release/latest.yml!"
+            exit 1
+          }
+          Get-Content "release/latest.yml"
+
+      - name: Publish release assets to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.APP_VERSION }}
+          name: Lời Hằng Sống v${{ env.APP_VERSION }}
+          draft: false
+          prerelease: false
+          make_latest: "true"
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            release/Loi-Hang-Song-Setup-${{ env.APP_VERSION }}.exe
+            release/Loi-Hang-Song-Setup-${{ env.APP_VERSION }}.exe.blockmap
+            release/Loi-Hang-Song-${{ env.APP_VERSION }}.exe
+            release/latest.yml
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npx electron-builder --win --config electron-builder.json --publish always
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

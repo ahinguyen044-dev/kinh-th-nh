@@ -26,12 +26,16 @@
     "icon": "public/pwa-512x512.png"
   },
   "nsis": {
+    "artifactName": "Loi-Hang-Song-Setup-${version}.${ext}",
     "oneClick": false,
     "allowToChangeInstallationDirectory": true,
     "createDesktopShortcut": true,
     "createStartMenuShortcut": true,
     "shortcutName": "Lời Hằng Sống",
     "differentialPackage": true
+  },
+  "portable": {
+    "artifactName": "Loi-Hang-Song-${version}.${ext}"
   },
   "publish": [
     {
