@@ -13,6 +13,11 @@ import {
 } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import type { DesktopUpdateStatus } from '../types/projector';
+import { DesktopUpdateBanner } from './DesktopUpdateBanner';
+import {
+  getUpdateBannerDismissKey,
+  shouldShowUpdateBanner,
+} from '../utils/desktopUpdate';
 
 const ELECTRON_COMMANDS = `npm install --legacy-peer-deps
 npm install -D --legacy-peer-deps electron electron-builder
@@ -44,6 +49,7 @@ export function PWAInstallButton({
   const [restoreBusy, setRestoreBusy] = useState(false);
   const [restoreError, setRestoreError] = useState('');
   const [updateStatus, setUpdateStatus] = useState<DesktopUpdateStatus | null>(null);
+  const [dismissedBannerKey, setDismissedBannerKey] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const isElectron = typeof window !== 'undefined' && Boolean(window.lhsDesktop);
 
@@ -103,6 +109,13 @@ export function PWAInstallButton({
   const hasReadyUpdate =
     updateStatus?.state === 'available' || updateStatus?.state === 'downloaded';
 
+  const bannerKey = getUpdateBannerDismissKey(updateStatus);
+  const showUpdateBanner = shouldShowUpdateBanner(
+    updateStatus,
+    dismissedBannerKey,
+    showGuide
+  );
+
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(ELECTRON_COMMANDS);
@@ -114,9 +127,12 @@ export function PWAInstallButton({
   };
 
   const handleClick = async () => {
-    if (isInstallable && !isInstalled) {
+    if (isInstallable && !isInstalled && !hasReadyUpdate) {
       await install();
     } else {
+      if (hasReadyUpdate) {
+        setTab('electron');
+      }
       setShowGuide(true);
     }
   };
@@ -497,6 +513,19 @@ export function PWAInstallButton({
           </div>,
           document.body
         )}
+
+      {showUpdateBanner && updateStatus && (
+        <DesktopUpdateBanner
+          status={updateStatus}
+          onDownload={() => void handleDownloadUpdate()}
+          onInstall={handleInstallUpdate}
+          onOpenDetails={() => {
+            setTab('electron');
+            setShowGuide(true);
+          }}
+          onDismiss={() => setDismissedBannerKey(bannerKey)}
+        />
+      )}
     </>
   );
 }
