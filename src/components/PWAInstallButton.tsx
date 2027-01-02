@@ -14,8 +14,8 @@ import {
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import type { DesktopUpdateStatus } from '../types/projector';
 
-const ELECTRON_COMMANDS = `npm install
-npm install -D electron electron-builder
+const ELECTRON_COMMANDS = `npm install --legacy-peer-deps
+npm install -D --legacy-peer-deps electron electron-builder
 npm run build
 npx electron-builder --win --config electron-builder.json`;
 

@@ -11,8 +11,8 @@ Dự án đã được cấu hình sẵn file `electron/main.cjs` và `electron-
 Chạy lần lượt các lệnh sau:
 
 ```bash
-npm install
-npm install --save-dev electron electron-builder
+npm install --legacy-peer-deps
+npm install --save-dev --legacy-peer-deps electron electron-builder
 npm run build
 npx electron-builder --win --config electron-builder.json
 ```
