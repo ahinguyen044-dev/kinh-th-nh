@@ -7,10 +7,12 @@ import {
   Download,
   Monitor,
   Package,
+  RefreshCw,
   Upload,
   X,
 } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
+import type { DesktopUpdateStatus } from '../types/projector';
 
 const ELECTRON_COMMANDS = `npm install
 npm install -D electron electron-builder
@@ -41,7 +43,35 @@ export function PWAInstallButton({
   const [copied, setCopied] = useState(false);
   const [restoreBusy, setRestoreBusy] = useState(false);
   const [restoreError, setRestoreError] = useState('');
+  const [updateStatus, setUpdateStatus] = useState<DesktopUpdateStatus | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const isElectron = typeof window !== 'undefined' && Boolean(window.lhsDesktop);
+
+  useEffect(() => {
+    const bridge = typeof window !== 'undefined' ? window.lhsDesktop : undefined;
+    if (!bridge) return;
+    let active = true;
+    if (bridge.getUpdateStatus) {
+      void bridge.getUpdateStatus().then((status) => {
+        if (active && status) setUpdateStatus(status);
+      });
+    } else if (bridge.getAppVersion) {
+      void bridge.getAppVersion().then((ver) => {
+        if (active && ver) {
+          setUpdateStatus({ state: 'idle', currentVersion: ver });
+        }
+      });
+    }
+    const unsub = bridge.onUpdateStatus
+      ? bridge.onUpdateStatus((status) => {
+          if (active) setUpdateStatus(status);
+        })
+      : undefined;
+    return () => {
+      active = false;
+      unsub?.();
+    };
+  }, []);
 
   useEffect(() => {
     if (!showGuide) return;
@@ -51,6 +81,27 @@ export function PWAInstallButton({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [showGuide]);
+
+  const handleCheckUpdates = async () => {
+    const bridge = window.lhsDesktop;
+    if (!bridge?.checkForUpdates) return;
+    setUpdateStatus((prev) => ({
+      state: 'checking',
+      currentVersion: prev?.currentVersion ?? '1.0.0',
+    }));
+    await bridge.checkForUpdates();
+  };
+
+  const handleDownloadUpdate = async () => {
+    await window.lhsDesktop?.downloadUpdate?.();
+  };
+
+  const handleInstallUpdate = () => {
+    void window.lhsDesktop?.installUpdate?.();
+  };
+
+  const hasReadyUpdate =
+    updateStatus?.state === 'available' || updateStatus?.state === 'downloaded';
 
   const handleCopy = async () => {
     try {
@@ -90,10 +141,16 @@ export function PWAInstallButton({
         type="button"
         onClick={() => void handleClick()}
         title="Cài đặt ứng dụng, tạo file .exe hoặc sao lưu dữ liệu"
-        className="inline-flex items-center gap-1.5 px-2.5 md:px-3 py-1.5 md:py-[7px] text-xs font-medium rounded-[9px] border border-black/[0.09] dark:border-white/[0.12] bg-white/80 dark:bg-white/[0.07] text-[#1D1D1F] dark:text-[#F5F5F7] hover:bg-white dark:hover:bg-white/[0.12] shadow-[0_1px_1px_rgba(0,0,0,0.03)] transition-all whitespace-nowrap shrink-0 cursor-pointer"
+        className="relative inline-flex items-center gap-1.5 px-2.5 md:px-3 py-1.5 md:py-[7px] text-xs font-medium rounded-[9px] border border-black/[0.09] dark:border-white/[0.12] bg-white/80 dark:bg-white/[0.07] text-[#1D1D1F] dark:text-[#F5F5F7] hover:bg-white dark:hover:bg-white/[0.12] shadow-[0_1px_1px_rgba(0,0,0,0.03)] transition-all whitespace-nowrap shrink-0 cursor-pointer"
       >
         <Download className="w-3.5 h-3.5 text-[#007AFF] dark:text-[#0A84FF]" aria-hidden="true" />
         <span className="hidden sm:inline">Cài app / .exe</span>
+        {hasReadyUpdate && (
+          <span
+            aria-label="Có bản cập nhật mới"
+            className="w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#1C1C1E]"
+          />
+        )}
       </button>
 
       {showGuide &&
@@ -221,6 +278,111 @@ export function PWAInstallButton({
                 )
               ) : tab === 'electron' ? (
                 <div className="space-y-3 text-sm text-[#3A3A3C] dark:text-[#D1D1D6] leading-relaxed">
+                  {/* Online Auto-Update status block */}
+                  <div className="rounded-[12px] border border-black/[0.08] dark:border-white/[0.12] bg-[#F5F5F7] dark:bg-[#1C1C1E] p-3.5 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <p className="text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                          Cập nhật online qua GitHub Releases
+                        </p>
+                        <p className="text-[11px] text-[#6E6E73] dark:text-[#A1A1A6]">
+                          {isElectron
+                            ? `Phiên bản đang cài: v${updateStatus?.currentVersion ?? '1.0.0'}`
+                            : 'Đã cấu hình tự kiểm tra bản mới trên kho ahinguyen044-dev/kinh-th-nh'}
+                        </p>
+                      </div>
+
+                      {isElectron && (
+                        <button
+                          type="button"
+                          disabled={
+                            updateStatus?.state === 'checking' ||
+                            updateStatus?.state === 'downloading'
+                          }
+                          onClick={() => void handleCheckUpdates()}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-semibold rounded-[8px] bg-white dark:bg-[#3A3A3C] border border-black/[0.1] dark:border-white/[0.14] text-[#1D1D1F] dark:text-[#F5F5F7] hover:bg-black/[0.03] dark:hover:bg-[#48484A] disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                        >
+                          <RefreshCw
+                            className={`w-3.5 h-3.5 ${
+                              updateStatus?.state === 'checking' ? 'animate-spin' : ''
+                            }`}
+                            aria-hidden="true"
+                          />
+                          <span>
+                            {updateStatus?.state === 'checking'
+                              ? 'Đang kiểm tra...'
+                              : 'Kiểm tra'}
+                          </span>
+                        </button>
+                      )}
+                    </div>
+
+                    {updateStatus?.state === 'available' && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-[9px] bg-emerald-500/12 border border-emerald-500/30 px-3 py-2 text-xs">
+                        <span className="font-medium text-emerald-800 dark:text-emerald-300">
+                          Đã có bản mới v{updateStatus.version}!
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => void handleDownloadUpdate()}
+                          className="px-2.5 py-1 rounded-[7px] bg-emerald-600 hover:bg-emerald-500 text-white font-semibold cursor-pointer"
+                        >
+                          Tải bản cập nhật
+                        </button>
+                      </div>
+                    )}
+
+                    {updateStatus?.state === 'downloading' && (
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between text-[11px] text-[#6E6E73] dark:text-[#A1A1A6]">
+                          <span>Đang tải bản cập nhật...</span>
+                          <span className="font-mono tabular-nums">
+                            {updateStatus.percent ?? 0}%
+                          </span>
+                        </div>
+                        <div className="h-2 rounded-full bg-black/[0.08] dark:bg-white/[0.12] overflow-hidden">
+                          <div
+                            className="h-full bg-[#007AFF] dark:bg-[#0A84FF] transition-all duration-200"
+                            style={{ width: `${updateStatus.percent ?? 0}%` }}
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {updateStatus?.state === 'downloaded' && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-[9px] bg-[#007AFF]/12 border border-[#007AFF]/30 px-3 py-2 text-xs">
+                        <span className="font-medium text-[#0055B3] dark:text-[#64B5FF]">
+                          Đã tải xong v{updateStatus.version}. Sẵn sàng cập nhật!
+                        </span>
+                        <button
+                          type="button"
+                          onClick={handleInstallUpdate}
+                          className="px-2.5 py-1 rounded-[7px] bg-[#007AFF] hover:bg-[#0066D6] text-white font-semibold cursor-pointer"
+                        >
+                          Khởi động lại & cập nhật
+                        </button>
+                      </div>
+                    )}
+
+                    {updateStatus?.state === 'not-available' && (
+                      <p className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                        Bạn đang dùng phiên bản mới nhất.
+                      </p>
+                    )}
+
+                    {updateStatus?.state === 'error' && updateStatus.error && (
+                      <p role="alert" className="text-[11px] text-[#FF3B30] dark:text-[#FF453A]">
+                        {updateStatus.error}
+                      </p>
+                    )}
+
+                    {!isElectron && (
+                      <p className="text-[11px] text-[#6E6E73] dark:text-[#A1A1A6] leading-relaxed">
+                        Khi đồng bộ lên GitHub, vào mục <strong>Actions → Build &amp; Release Windows EXE → Run workflow</strong> (hoặc đẩy tag <code className="font-mono">v1.0.1</code>) để tự đóng gói &amp; phát hành bản mới. Bản <code className="font-mono">.exe</code> đã cài sẽ tự báo có cập nhật online.
+                      </p>
+                    )}
+                  </div>
+
                   <ol className="space-y-1.5 list-decimal list-inside text-xs sm:text-sm">
                     <li>
                       Xuất / tải mã nguồn dự án về máy Windows (đã cài <strong>Node.js LTS</strong>).

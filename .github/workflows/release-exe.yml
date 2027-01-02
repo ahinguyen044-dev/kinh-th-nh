@@ -1,0 +1,55 @@
+name: Build & Release Windows EXE
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Phiên bản mới (ví dụ: 1.0.1 — để trống sẽ dùng package.json)'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install app dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Install Electron packaging tools
+        run: npm install --no-save electron electron-builder
+
+      - name: Sync version from tag or workflow input
+        shell: pwsh
+        run: |
+          $targetVer = ""
+          if ("${{ github.event_name }}" -eq "workflow_dispatch" -and "${{ github.event.inputs.version }}" -ne "") {
+            $targetVer = "${{ github.event.inputs.version }}".TrimStart("v")
+          } elseif ("${{ github.ref_type }}" -eq "tag") {
+            $targetVer = "${{ github.ref_name }}".TrimStart("v")
+          }
+          if ($targetVer -ne "") {
+            Write-Host "Setting package version to $targetVer"
+            npm version $targetVer --no-git-tag-version --allow-same-version
+          }
+
+      - name: Build web bundle
+        run: npm run build
+
+      - name: Package and publish Windows EXE to GitHub Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npx electron-builder --win --config electron-builder.json --publish always

@@ -19,4 +19,15 @@ contextBridge.exposeInMainWorld('lhsDesktop', {
     ipcRenderer.on('lhs:displays-changed', listener);
     return () => ipcRenderer.removeListener('lhs:displays-changed', listener);
   },
+  getAppVersion: () => ipcRenderer.invoke('lhs:get-app-version'),
+  getUpdateStatus: () => ipcRenderer.invoke('lhs:get-update-status'),
+  checkForUpdates: () => ipcRenderer.invoke('lhs:check-for-updates'),
+  downloadUpdate: () => ipcRenderer.invoke('lhs:download-update'),
+  installUpdate: () => ipcRenderer.invoke('lhs:install-update'),
+  onUpdateStatus: (callback) => {
+    if (typeof callback !== 'function') return () => {};
+    const listener = (_event, status) => callback(status);
+    ipcRenderer.on('lhs:update-status', listener);
+    return () => ipcRenderer.removeListener('lhs:update-status', listener);
+  },
 });

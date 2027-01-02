@@ -5,6 +5,8 @@ const path = require('node:path');
 
 const DIST_DIR = path.join(__dirname, '..', 'dist');
 const PRELOAD_PATH = path.join(__dirname, 'preload.cjs');
+const PREFERRED_PORT = 41739;
+const MAX_PORT_TRIES = 15;
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -58,17 +60,130 @@ function startStaticServer() {
       fs.createReadStream(filePath).pipe(res);
     });
 
-    server.on('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      const addr = server.address();
-      resolve({ server, port: addr.port });
-    });
+    function listenAttempt(port, remaining) {
+      const onError = (err) => {
+        if (err && err.code === 'EADDRINUSE' && remaining > 0) {
+          listenAttempt(port + 1, remaining - 1);
+          return;
+        }
+        if (err && err.code === 'EADDRINUSE' && port !== 0) {
+          listenAttempt(0, 0);
+          return;
+        }
+        reject(err);
+      };
+      server.once('error', onError);
+      server.listen(port, '127.0.0.1', () => {
+        server.removeListener('error', onError);
+        const addr = server.address();
+        resolve({ server, port: addr.port });
+      });
+    }
+
+    listenAttempt(PREFERRED_PORT, MAX_PORT_TRIES);
   });
 }
 
 let staticServer = null;
 let mainWindow = null;
 let projectorWindow = null;
+let autoUpdaterInstance = null;
+let isManualUpdateCheck = false;
+let lastUpdateStatus = {
+  state: 'idle',
+  currentVersion: app.getVersion(),
+};
+
+function sendUpdateStatus(patch) {
+  lastUpdateStatus = {
+    ...lastUpdateStatus,
+    currentVersion: app.getVersion(),
+    ...patch,
+  };
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('lhs:update-status', lastUpdateStatus);
+  }
+}
+
+function setupAutoUpdater() {
+  if (!app.isPackaged) return null;
+  if (autoUpdaterInstance) return autoUpdaterInstance;
+  try {
+    const { autoUpdater } = require('electron-updater');
+    autoUpdater.autoDownload = false;
+    autoUpdater.autoInstallOnAppQuit = true;
+
+    autoUpdater.on('checking-for-update', () => {
+      sendUpdateStatus({
+        state: 'checking',
+        error: undefined,
+        percent: undefined,
+      });
+    });
+
+    autoUpdater.on('update-available', (info) => {
+      isManualUpdateCheck = false;
+      sendUpdateStatus({
+        state: 'available',
+        version: info && info.version ? String(info.version) : undefined,
+        releaseNotes:
+          info && typeof info.releaseNotes === 'string'
+            ? info.releaseNotes.slice(0, 600)
+            : undefined,
+        error: undefined,
+      });
+    });
+
+    autoUpdater.on('update-not-available', () => {
+      isManualUpdateCheck = false;
+      sendUpdateStatus({
+        state: 'not-available',
+        version: app.getVersion(),
+        error: undefined,
+      });
+    });
+
+    autoUpdater.on('download-progress', (progress) => {
+      const percent =
+        progress && typeof progress.percent === 'number'
+          ? Math.max(0, Math.min(100, Math.round(progress.percent)))
+          : 0;
+      sendUpdateStatus({
+        state: 'downloading',
+        percent,
+        error: undefined,
+      });
+    });
+
+    autoUpdater.on('update-downloaded', (info) => {
+      sendUpdateStatus({
+        state: 'downloaded',
+        version: info && info.version ? String(info.version) : lastUpdateStatus.version,
+        percent: 100,
+        error: undefined,
+      });
+    });
+
+    autoUpdater.on('error', (err) => {
+      const msg = err && err.message ? String(err.message) : 'Không thể kiểm tra cập nhật.';
+      if (isManualUpdateCheck) {
+        sendUpdateStatus({
+          state: 'error',
+          error: msg,
+        });
+      } else {
+        // Stay quiet on automatic background check failures (e.g., church PC offline)
+        sendUpdateStatus({ state: 'idle', error: undefined });
+      }
+      isManualUpdateCheck = false;
+    });
+
+    autoUpdaterInstance = autoUpdater;
+    return autoUpdaterInstance;
+  } catch {
+    return null;
+  }
+}
 
 function getSecondaryDisplay() {
   const displays = screen.getAllDisplays();
@@ -211,6 +326,73 @@ function registerIpcHandlers() {
   ipcMain.handle('lhs:is-projector-open', () => {
     return Boolean(projectorWindow && !projectorWindow.isDestroyed());
   });
+
+  ipcMain.handle('lhs:get-app-version', () => app.getVersion());
+
+  ipcMain.handle('lhs:get-update-status', () => ({
+    ...lastUpdateStatus,
+    currentVersion: app.getVersion(),
+  }));
+
+  ipcMain.handle('lhs:check-for-updates', async () => {
+    if (!app.isPackaged) {
+      const status = {
+        state: 'error',
+        currentVersion: app.getVersion(),
+        error: 'Tính năng tự cập nhật online chỉ hoạt động trên bản cài đặt .exe đã phát hành.',
+      };
+      sendUpdateStatus(status);
+      return { ok: false, status };
+    }
+    const updater = setupAutoUpdater();
+    if (!updater) {
+      const status = {
+        state: 'error',
+        currentVersion: app.getVersion(),
+        error: 'Chưa tìm thấy mô-đun electron-updater trong bản cài đặt.',
+      };
+      sendUpdateStatus(status);
+      return { ok: false, status };
+    }
+    try {
+      isManualUpdateCheck = true;
+      await updater.checkForUpdates();
+      return { ok: true, status: lastUpdateStatus };
+    } catch (err) {
+      isManualUpdateCheck = false;
+      sendUpdateStatus({
+        state: 'error',
+        error: err && err.message ? String(err.message) : 'Không thể kết nối GitHub Releases.',
+      });
+      return { ok: false, status: lastUpdateStatus };
+    }
+  });
+
+  ipcMain.handle('lhs:download-update', async () => {
+    const updater = setupAutoUpdater();
+    if (!updater) return { ok: false };
+    try {
+      sendUpdateStatus({ state: 'downloading', percent: 0, error: undefined });
+      await updater.downloadUpdate();
+      return { ok: true };
+    } catch (err) {
+      sendUpdateStatus({
+        state: 'error',
+        error: err && err.message ? String(err.message) : 'Không thể tải bản cập nhật.',
+      });
+      return { ok: false };
+    }
+  });
+
+  ipcMain.handle('lhs:install-update', () => {
+    if (autoUpdaterInstance && app.isPackaged) {
+      setImmediate(() => {
+        autoUpdaterInstance.quitAndInstall(false, true);
+      });
+      return true;
+    }
+    return false;
+  });
 }
 
 async function createWindow() {
@@ -271,6 +453,17 @@ app.whenReady().then(() => {
   screen.on('display-added', broadcastDisplayChange);
   screen.on('display-removed', broadcastDisplayChange);
   screen.on('display-metrics-changed', broadcastDisplayChange);
+
+  // Quietly check GitHub Releases for a newer version 6s after opening the packaged .exe
+  if (app.isPackaged) {
+    setTimeout(() => {
+      const updater = setupAutoUpdater();
+      if (updater) {
+        isManualUpdateCheck = false;
+        updater.checkForUpdates().catch(() => {});
+      }
+    }, 6000);
+  }
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {

@@ -135,6 +135,24 @@ export interface DesktopDisplayInfo {
 
 export type DualScreenMode = 'auto' | 'always' | 'single';
 
+export type DesktopUpdateState =
+  | 'idle'
+  | 'checking'
+  | 'available'
+  | 'not-available'
+  | 'downloading'
+  | 'downloaded'
+  | 'error';
+
+export interface DesktopUpdateStatus {
+  state: DesktopUpdateState;
+  currentVersion: string;
+  version?: string;
+  percent?: number;
+  releaseNotes?: string;
+  error?: string;
+}
+
 export interface LhsDesktopBridge {
   isElectron: true;
   getDisplayInfo: () => Promise<DesktopDisplayInfo>;
@@ -144,6 +162,12 @@ export interface LhsDesktopBridge {
   isProjectorWindowOpen: () => Promise<boolean>;
   onProjectorClosed: (callback: () => void) => () => void;
   onDisplaysChanged?: (callback: (info: DesktopDisplayInfo) => void) => () => void;
+  getAppVersion?: () => Promise<string>;
+  getUpdateStatus?: () => Promise<DesktopUpdateStatus>;
+  checkForUpdates?: () => Promise<{ ok: boolean; status: DesktopUpdateStatus }>;
+  downloadUpdate?: () => Promise<{ ok: boolean }>;
+  installUpdate?: () => Promise<boolean>;
+  onUpdateStatus?: (callback: (status: DesktopUpdateStatus) => void) => () => void;
 }
 
 declare global {

@@ -30,6 +30,15 @@
     "allowToChangeInstallationDirectory": true,
     "createDesktopShortcut": true,
     "createStartMenuShortcut": true,
-    "shortcutName": "Lời Hằng Sống"
-  }
+    "shortcutName": "Lời Hằng Sống",
+    "differentialPackage": true
+  },
+  "publish": [
+    {
+      "provider": "github",
+      "owner": "ahinguyen044-dev",
+      "repo": "kinh-th-nh",
+      "releaseType": "release"
+    }
+  ]
 }
