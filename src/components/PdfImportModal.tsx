@@ -1,0 +1,433 @@
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
+import { FileText, Folder, Upload, X } from 'lucide-react';
+import type { BibleTranslation, Sermon, SermonFolder } from '../types/bible';
+import { parseBibleReference } from '../utils/bibleParser';
+import {
+  findFolderForSermonDate,
+  formatVietnameseSermonDate,
+} from '../utils/folderDateMatch';
+import {
+  buildSermonFromPdf,
+  parsePdfBuffer,
+  type ParsedPdfDeck,
+} from '../utils/pdfParser';
+import { saveMediaBlob } from '../utils/mediaStore';
+
+interface PdfImportModalProps {
+  open: boolean;
+  translation: BibleTranslation;
+  folders?: SermonFolder[];
+  onClose: () => void;
+  onImport: (sermon: Sermon) => void;
+}
+
+export function PdfImportModal({
+  open,
+  translation,
+  folders = [],
+  onClose,
+  onImport,
+}: PdfImportModalProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [dragging, setDragging] = useState(false);
+  const [parsing, setParsing] = useState(false);
+  const [progress, setProgress] = useState<{ current: number; total: number } | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [deck, setDeck] = useState<ParsedPdfDeck | null>(null);
+  const [previewUrls, setPreviewUrls] = useState<Record<string, string>>({});
+  const [title, setTitle] = useState('');
+  const [speaker, setSpeaker] = useState('');
+  const [sermonDate, setSermonDate] = useState('');
+
+  useEffect(() => {
+    if (!deck || deck.mediaAssets.length === 0) {
+      setPreviewUrls((prev) => {
+        Object.values(prev).forEach((url) => URL.revokeObjectURL(url));
+        return {};
+      });
+      return;
+    }
+    const created: Record<string, string> = {};
+    for (const asset of deck.mediaAssets) {
+      created[asset.id] = URL.createObjectURL(asset.blob);
+    }
+    setPreviewUrls(created);
+    return () => {
+      Object.values(created).forEach((url) => URL.revokeObjectURL(url));
+    };
+  }, [deck]);
+
+  useEffect(() => {
+    if (!open) return;
+    setDragging(false);
+    setParsing(false);
+    setProgress(null);
+    setSaving(false);
+    setError('');
+    setDeck(null);
+    setTitle('');
+    setSpeaker('');
+    setSermonDate(formatVietnameseSermonDate(new Date()));
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
+
+  const matchedFolder = useMemo(
+    () => findFolderForSermonDate(folders, sermonDate),
+    [folders, sermonDate]
+  );
+
+  if (!open) return null;
+
+  const processFile = async (file: File) => {
+    setParsing(true);
+    setProgress(null);
+    setError('');
+    try {
+      const buffer = await file.arrayBuffer();
+      const parsed = await parsePdfBuffer(buffer, file.name, (current, total) => {
+        setProgress({ current, total });
+      });
+      setDeck(parsed);
+      setTitle(parsed.title);
+      setSpeaker(parsed.speaker);
+    } catch (err) {
+      setDeck(null);
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Không thể đọc tệp PDF này.'
+      );
+    } finally {
+      setParsing(false);
+      setProgress(null);
+    }
+  };
+
+  const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      void processFile(file);
+    }
+    e.target.value = '';
+  };
+
+  const handleDrop = (e: DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setDragging(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) {
+      void processFile(file);
+    }
+  };
+
+  const handleConfirmImport = async () => {
+    if (!deck || saving) return;
+    setSaving(true);
+    setError('');
+    try {
+      await Promise.all(
+        deck.mediaAssets.map(async (asset) => {
+          await saveMediaBlob(asset.id, asset.blob);
+        })
+      );
+      const built = buildSermonFromPdf(deck, title, speaker);
+      const sermon: Sermon = {
+        ...built,
+        date: sermonDate.trim() || built.date,
+      };
+      onImport(sermon);
+      onClose();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Không thể lưu các trang PDF vào máy.'
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const formatRefLabel = (canonicalVi: string) => {
+    const parsed = parseBibleReference(canonicalVi);
+    if (!parsed) return canonicalVi;
+    if (translation === 'ede') return parsed.edeCanonicalLabel;
+    if (translation === 'bilingual') {
+      return `${parsed.canonicalLabel} · ${parsed.edeBookName}`;
+    }
+    return parsed.canonicalLabel;
+  };
+
+  const progressPct =
+    progress && progress.total > 0
+      ? Math.round((progress.current / progress.total) * 100)
+      : 0;
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="pdf-import-title"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-sm p-4"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="w-full max-w-2xl max-h-[88vh] flex flex-col rounded-[18px] bg-white/95 dark:bg-[#2C2C2E]/95 backdrop-blur-2xl border border-black/[0.09] dark:border-white/[0.12] shadow-2xl overflow-hidden">
+        {/* Header */}
+        <div className="flex items-center justify-between px-6 py-4 border-b border-black/[0.07] dark:border-white/[0.08] shrink-0">
+          <div>
+            <h2
+              id="pdf-import-title"
+              className="font-serif text-xl font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]"
+            >
+              Nhập bài giảng từ PDF
+            </h2>
+            <p className="mt-0.5 text-xs text-[#6E6E73] dark:text-[#A1A1A6]">
+              Hiển thị y chang 100% từng pixel từ PowerPoint (<em>File → Save As → PDF</em>) và tự gắn địa chỉ Kinh Thánh.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Đóng"
+            className="p-1.5 rounded-full text-[#6E6E73] dark:text-[#A1A1A6] hover:bg-black/[0.06] dark:hover:bg-white/[0.10] cursor-pointer"
+          >
+            <X className="w-5 h-5" aria-hidden="true" />
+          </button>
+        </div>
+
+        {/* Body */}
+        <div className="flex-1 overflow-y-auto px-6 py-6 space-y-5">
+          {!deck ? (
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragging(true);
+              }}
+              onDragLeave={() => setDragging(false)}
+              onDrop={handleDrop}
+              onClick={() => {
+                if (!parsing) inputRef.current?.click();
+              }}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (!parsing && (e.key === 'Enter' || e.key === ' ')) {
+                  e.preventDefault();
+                  inputRef.current?.click();
+                }
+              }}
+              className={`rounded-[14px] border-2 border-dashed px-6 py-14 text-center transition-colors ${
+                parsing ? 'cursor-wait' : 'cursor-pointer'
+              } ${
+                dragging
+                  ? 'border-[#007AFF] bg-[#007AFF]/[0.08] dark:border-[#0A84FF] dark:bg-[#0A84FF]/[0.12]'
+                  : 'border-black/[0.12] dark:border-white/[0.14] hover:border-[#007AFF]/70 dark:hover:border-[#0A84FF]/70 bg-[#F5F5F7]/70 dark:bg-[#1C1C1E]/65'
+              }`}
+            >
+              <input
+                ref={inputRef}
+                type="file"
+                accept=".pdf,application/pdf"
+                onChange={handleFileChange}
+                className="hidden"
+                data-testid="pdf-file-input"
+              />
+              <div className="mx-auto w-12 h-12 rounded-[12px] bg-[#007AFF]/[0.11] dark:bg-[#0A84FF]/[0.18] flex items-center justify-center mb-4">
+                {parsing ? (
+                  <Upload className="w-5 h-5 text-[#007AFF] dark:text-[#0A84FF] animate-pulse" aria-hidden="true" />
+                ) : (
+                  <FileText className="w-5 h-5 text-[#007AFF] dark:text-[#0A84FF]" aria-hidden="true" />
+                )}
+              </div>
+              <p className="font-serif text-base font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                {parsing
+                  ? progress
+                    ? `Đang dựng trang ${progress.current} / ${progress.total} (Full HD)...`
+                    : 'Đang mở tệp PDF...'
+                  : 'Kéo thả tệp .pdf vào đây hoặc bấm để chọn tệp'}
+              </p>
+              {parsing && progress ? (
+                <div className="mx-auto mt-4 max-w-xs h-1.5 rounded-full bg-black/[0.08] dark:bg-white/[0.12] overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-[#007AFF] dark:bg-[#0A84FF] transition-all duration-200"
+                    style={{ width: `${progressPct}%` }}
+                  />
+                </div>
+              ) : (
+                <p className="mt-1.5 text-xs text-[#6E6E73] dark:text-[#A1A1A6]">
+                  Giữ nguyên 100% font chữ, hình vẽ, biểu đồ, SmartArt, bóng đổ. Chạy ngoại tuyến trên cả web lẫn .exe (tối đa 60 MB / 120 trang).
+                </p>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-5">
+              {/* Quiet metadata summary */}
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-black/[0.07] dark:border-white/[0.08] text-xs text-[#6E6E73] dark:text-[#A1A1A6]">
+                <span>
+                  {deck.fileName} ·{' '}
+                  <strong className="text-[#1D1D1F] dark:text-[#F5F5F7] font-medium">
+                    {deck.slides.length} trang gốc
+                  </strong>{' '}
+                  ·{' '}
+                  <strong className="text-[#007AFF] dark:text-[#0A84FF] font-medium">
+                    {deck.uniqueReferences.length} địa chỉ Kinh Thánh
+                  </strong>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDeck(null);
+                    setError('');
+                  }}
+                  className="text-xs font-medium text-[#007AFF] dark:text-[#0A84FF] hover:underline cursor-pointer"
+                >
+                  Chọn tệp khác
+                </button>
+              </div>
+
+              {/* Editable title, speaker, date */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="pdf-deck-title"
+                    className="block text-xs font-semibold text-[#6E6E73] dark:text-[#A1A1A6]"
+                  >
+                    Tên bài giảng
+                  </label>
+                  <input
+                    id="pdf-deck-title"
+                    type="text"
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    className="w-full px-3.5 py-2 text-sm rounded-[10px] bg-black/[0.04] dark:bg-white/[0.07] border border-black/[0.08] dark:border-white/[0.10] text-[#1D1D1F] dark:text-[#F5F5F7] focus:border-[#007AFF] dark:focus:border-[#0A84FF] outline-none"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="pdf-deck-speaker"
+                    className="block text-xs font-semibold text-[#6E6E73] dark:text-[#A1A1A6]"
+                  >
+                    Diễn giả
+                  </label>
+                  <input
+                    id="pdf-deck-speaker"
+                    type="text"
+                    value={speaker}
+                    onChange={(e) => setSpeaker(e.target.value)}
+                    className="w-full px-3.5 py-2 text-sm rounded-[10px] bg-black/[0.04] dark:bg-white/[0.07] border border-black/[0.08] dark:border-white/[0.10] text-[#1D1D1F] dark:text-[#F5F5F7] focus:border-[#007AFF] dark:focus:border-[#0A84FF] outline-none"
+                  />
+                </div>
+                <div className="space-y-1.5 sm:col-span-2">
+                  <label
+                    htmlFor="pdf-deck-date"
+                    className="block text-xs font-semibold text-[#6E6E73] dark:text-[#A1A1A6]"
+                  >
+                    Ngày giảng
+                  </label>
+                  <input
+                    id="pdf-deck-date"
+                    type="text"
+                    value={sermonDate}
+                    onChange={(e) => setSermonDate(e.target.value)}
+                    placeholder="Chúa Nhật, 27/12/2026"
+                    className="w-full px-3.5 py-2 text-sm rounded-[10px] bg-black/[0.04] dark:bg-white/[0.07] border border-black/[0.08] dark:border-white/[0.10] text-[#1D1D1F] dark:text-[#F5F5F7] focus:border-[#007AFF] dark:focus:border-[#0A84FF] outline-none"
+                  />
+                  {matchedFolder && (
+                    <p className="flex items-center gap-1.5 text-[11px] font-medium text-[#007AFF] dark:text-[#64B5FF]">
+                      <Folder className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>Tự động thêm vào thư mục: “{matchedFolder.name}”</span>
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {/* Page preview list */}
+              <div className="space-y-2">
+                <h3 className="text-xs font-semibold text-[#6E6E73] dark:text-[#A1A1A6]">
+                  Xem trước các trang PDF (giữ nguyên 100% bố cục)
+                </h3>
+                <ol className="divide-y divide-black/[0.06] dark:divide-white/[0.07] border-t border-b border-black/[0.07] dark:border-white/[0.08] max-h-[290px] overflow-y-auto pr-1">
+                  {deck.slides.map((slide) => {
+                    const thumbUrl = slide.style?.backgroundMediaId
+                      ? previewUrls[slide.style.backgroundMediaId]
+                      : undefined;
+                    return (
+                      <li key={slide.index} className="py-3 flex items-start gap-3">
+                        <span className="font-mono text-xs tabular-nums text-[#86868B] dark:text-[#8E8E93] pt-1 w-6 shrink-0 text-right">
+                          {String(slide.index).padStart(2, '0')}
+                        </span>
+                        {thumbUrl && (
+                          <div className="relative h-12 w-20 shrink-0 overflow-hidden rounded-md border border-black/[0.09] dark:border-white/[0.12] bg-white">
+                            <img
+                              src={thumbUrl}
+                              alt=""
+                              className="h-full w-full object-contain"
+                            />
+                          </div>
+                        )}
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <p className="font-serif text-sm font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] leading-snug line-clamp-1">
+                            {slide.title}
+                          </p>
+                          {slide.body[0] && (
+                            <p className="text-xs text-[#6E6E73] dark:text-[#A1A1A6] line-clamp-1">
+                              {slide.body[0]}
+                            </p>
+                          )}
+                          {slide.references.length > 0 && (
+                            <p className="text-xs font-medium text-[#007AFF] dark:text-[#0A84FF]">
+                              {slide.references.map(formatRefLabel).join(' · ')}
+                            </p>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
+            </div>
+          )}
+
+          {error && (
+            <p role="alert" className="text-xs text-[#B42318] dark:text-[#F97066]">
+              {error}
+            </p>
+          )}
+        </div>
+
+        {/* Footer */}
+        <div className="flex items-center justify-end gap-2.5 px-6 py-4 border-t border-black/[0.07] dark:border-white/[0.08] shrink-0">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-2 text-sm font-medium rounded-[9px] text-[#6E6E73] dark:text-[#A1A1A6] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] cursor-pointer"
+          >
+            Hủy
+          </button>
+          <button
+            type="button"
+            disabled={!deck || saving}
+            onClick={() => void handleConfirmImport()}
+            className="px-5 py-2 text-sm font-medium rounded-[9px] bg-[#007AFF] text-white hover:bg-[#0066D6] dark:bg-[#0A84FF] dark:hover:bg-[#409CFF] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
+          >
+            {saving ? 'Đang lưu trang PDF...' : 'Nhập & Mở bài giảng'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

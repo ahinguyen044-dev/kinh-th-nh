@@ -7,6 +7,7 @@ import {
   BookOpen,
   Check,
   FileDown,
+  FileText,
   FileUp,
   GripVertical,
   LayoutGrid,
@@ -76,6 +77,7 @@ interface SermonStudioProps {
   onSelectSermon: (id: string) => void;
   onNewSermon: () => void;
   onImportPptx: () => void;
+  onImportPdf: () => void;
   onScanHandwriting: () => void;
   onExportPptx: (sermon: Sermon) => void;
   onPresentDeck: (sermon: Sermon, startIndex?: number) => void;
@@ -119,6 +121,7 @@ export function SermonStudio({
   onSelectSermon,
   onNewSermon,
   onImportPptx,
+  onImportPdf,
   onScanHandwriting,
   onExportPptx,
   onPresentDeck,
@@ -318,7 +321,7 @@ export function SermonStudio({
                       }`}
                     >
                       {sermon.slides && sermon.slides.length > 0
-                        ? `PPTX · ${sermon.slides.length} trang${sermon.mainReference ? ` · ${sermon.mainReference}` : ''}`
+                        ? `${/\.pdf$/i.test(sermon.sourceFileName ?? '') ? 'PDF' : 'PPTX'} · ${sermon.slides.length} trang${sermon.mainReference ? ` · ${sermon.mainReference}` : ''}`
                         : sermon.mainReference || sermon.date}
                     </p>
                   </button>
@@ -327,6 +330,15 @@ export function SermonStudio({
             </div>
 
             <div className="space-y-2">
+              <button
+                type="button"
+                onClick={onImportPdf}
+                title="Nhập PDF xuất từ PowerPoint (File → Save As → PDF) để giữ nguyên 100% từng pixel"
+                className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium rounded-[10px] border border-[#007AFF]/35 dark:border-[#0A84FF]/40 bg-[#007AFF]/[0.07] dark:bg-[#0A84FF]/[0.12] text-[#005FCC] dark:text-[#64B5FF] hover:bg-[#007AFF]/[0.13] dark:hover:bg-[#0A84FF]/[0.20] transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <FileText className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Nhập từ PDF (y chang 100%)</span>
+              </button>
               <button
                 type="button"
                 onClick={onImportPptx}
@@ -608,6 +620,13 @@ export function SermonStudio({
                         !isCardDarkSurface
                       );
                       const isEditingThis = editingStyleSlide === slide.index;
+                      const isPdfExactThumb = Boolean(
+                        bgUrl &&
+                          (style?.layoutMode ?? 'exact') === 'exact' &&
+                          slide.layout?.elements.length === 1 &&
+                          slide.layout.elements[0].kind === 'image' &&
+                          slide.layout.elements[0].id.startsWith('pdf-page-')
+                      );
                       const isDraggingThis = draggedPos === idx;
                       const isDropTarget = dragOverPos === idx && draggedPos !== null && draggedPos !== idx;
 
@@ -679,9 +698,11 @@ export function SermonStudio({
                                   alt=""
                                   aria-hidden="true"
                                   referrerPolicy="no-referrer"
-                                  className={`absolute inset-0 h-full w-full ${bgFitClass} pointer-events-none`}
+                                  className={`absolute inset-0 h-full w-full ${
+                                    isPdfExactThumb ? 'object-contain bg-white' : bgFitClass
+                                  } pointer-events-none`}
                                 />
-                                {scrimAlpha > 0 && (
+                                {!isPdfExactThumb && scrimAlpha > 0 && (
                                   <div
                                     aria-hidden="true"
                                     className="absolute inset-0 pointer-events-none"
@@ -709,6 +730,7 @@ export function SermonStudio({
                               </span>
                             </span>
 
+                            {!isPdfExactThumb && (
                             <div className="relative z-10 w-full space-y-1 overflow-hidden">
                               <p
                                 style={{
@@ -749,6 +771,7 @@ export function SermonStudio({
                                 </p>
                               )}
                             </div>
+                            )}
                           </button>
 
                           {/* Compact Tile Footer Controls */}

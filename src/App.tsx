@@ -7,6 +7,7 @@ import { HymnBulkImportModal } from './components/HymnBulkImportModal';
 import { HymnEditorModal } from './components/HymnEditorModal';
 import { HymnLibrary } from './components/HymnLibrary';
 import { HandwritingScanModal } from './components/HandwritingScanModal';
+import { PdfImportModal } from './components/PdfImportModal';
 import { PptxImportModal } from './components/PptxImportModal';
 import { ProjectionScreen } from './components/ProjectionScreen';
 import { QueuePanel } from './components/QueuePanel';
@@ -143,6 +144,7 @@ export default function App() {
   const [hymnBulkImportOpen, setHymnBulkImportOpen] = useState(false);
   const [editingHymn, setEditingHymn] = useState<Hymn | null>(null);
   const [pptxImportOpen, setPptxImportOpen] = useState(false);
+  const [pdfImportOpen, setPdfImportOpen] = useState(false);
   const [handwritingScanOpen, setHandwritingScanOpen] = useState(false);
 
   // Full-screen PowerPoint / Hymn Deck Presenter state
@@ -1526,6 +1528,7 @@ export default function App() {
               setEditorOpen(true);
             }}
             onImportPptx={() => setPptxImportOpen(true)}
+            onImportPdf={() => setPdfImportOpen(true)}
             onScanHandwriting={() => setHandwritingScanOpen(true)}
             onExportPptx={(sermon) => void handleExportSermonPptx(sermon)}
             onPresentDeck={handlePresentDeck}
@@ -1696,6 +1699,14 @@ export default function App() {
         translation={translation}
         folders={folders}
         onClose={() => setPptxImportOpen(false)}
+        onImport={handleImportPptx}
+      />
+
+      <PdfImportModal
+        open={pdfImportOpen}
+        translation={translation}
+        folders={folders}
+        onClose={() => setPdfImportOpen(false)}
         onImport={handleImportPptx}
       />
 
