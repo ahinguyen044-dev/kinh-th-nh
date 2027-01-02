@@ -26,11 +26,13 @@ import {
   TITLE_SIZE_MIN,
 } from './slideStyles';
 
+import { extractSlideLayout } from './pptxLayout';
+
 const MAX_PPTX_BYTES = 40 * 1024 * 1024; // 40 MB
 const MAX_SLIDES = 200;
 const MAX_ZIP_ENTRIES = 5000;
 const MAX_XML_ENTRY_BYTES = 5 * 1024 * 1024; // 5 MB per XML entry
-const MAX_GALLERY_ASSETS = 32;
+const MAX_GALLERY_ASSETS = 64;
 const DEFAULT_SLIDE_CX = 12192000; // 16:9 standard EMU width
 const DEFAULT_SLIDE_CY = 6858000; // 16:9 standard EMU height
 
@@ -991,6 +993,46 @@ export async function parsePptxBuffer(
         nextStyle.backgroundColor = resolvedBg.color;
       }
       slide.style = nextStyle;
+    }
+
+    // Pre-resolve all inline image rIds inside this slide so exact layout rendering
+    // displays every embedded PowerPoint photo/icon in its original position.
+    const slideMediaMap = new Map<string, string>();
+    const blipRIdRegex = /<a:blip\b[^>]*\br:(?:embed|link)="([^"]+)"/gi;
+    let bm: RegExpExecArray | null;
+    while ((bm = blipRIdRegex.exec(slideXml)) !== null) {
+      const rId = bm[1];
+      if (slideMediaMap.has(rId)) continue;
+      const target = slideRels.get(rId);
+      if (!target) continue;
+      const mediaId = await extractSafeImageAsset('ppt/slides', target);
+      if (mediaId) {
+        slideMediaMap.set(rId, mediaId);
+      }
+    }
+
+    // Only skip a full-bleed slide-level image if it was actually promoted to background
+    const slideFullBleedRId = resolvedBg?.mediaId
+      ? extractFullBleedPictureRId(slideXml, slideSize.cx, slideSize.cy, false)
+      : null;
+    const skipRId =
+      slideFullBleedRId && slideMediaMap.get(slideFullBleedRId) === resolvedBg?.mediaId
+        ? slideFullBleedRId
+        : null;
+
+    const layout = extractSlideLayout({
+      slideXml,
+      slideCx: slideSize.cx,
+      slideCy: slideSize.cy,
+      themeColors,
+      backgroundColor: resolvedBg?.color,
+      backgroundGradient: resolvedBg?.gradient,
+      backgroundMediaId: resolvedBg?.mediaId,
+      skipFullBleedRId: skipRId,
+      resolveMediaRId: (rId) => slideMediaMap.get(rId),
+    });
+    if (layout) {
+      slide.layout = layout;
     }
 
     slides.push(slide);

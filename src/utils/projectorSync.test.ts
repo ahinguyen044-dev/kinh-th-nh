@@ -342,5 +342,91 @@ describe('extend mode secondary display helpers', () => {
     }
     assert.equal(getProjectorSummaryLabel(quizState), 'Mở ô 2/4 · Mở ô tìm Đấng Cứu Thế');
   });
+
+  it('preserves exact PowerPoint slide.layout during dual-screen sync while sanitizing unsafe colors/gradients', () => {
+    const state = sanitizeProjectorState({
+      version: 1,
+      updatedAt: 4000,
+      translation: 'vi',
+      deckZoom: 1,
+      blackout: false,
+      whiteout: false,
+      hideText: false,
+      settings: {},
+      payload: {
+        kind: 'slide',
+        sourceType: 'sermon',
+        deckId: 'pptx-1',
+        deckTitle: 'Deck',
+        totalSlides: 1,
+        slideIndex: 0,
+        slides: [
+          {
+            index: 1,
+            title: 'Slide 1',
+            body: [],
+            references: ['Giăng 3:16'],
+            style: { layoutMode: 'exact' },
+            layout: {
+              widthPt: 960,
+              heightPt: 540,
+              backgroundGradient: 'linear-gradient(135deg, #0F172A 0%, #1E3A5F 100%)',
+              elements: [
+                {
+                  id: 'el-1',
+                  kind: 'shape',
+                  x: 8,
+                  y: 10,
+                  w: 60,
+                  h: 25,
+                  preset: 'roundRect',
+                  fillColor: '#0b1220',
+                  fillOpacity: 1.5,
+                  fillGradient: 'url(javascript:alert(1))',
+                  verticalAlign: 'middle',
+                  paragraphs: [
+                    {
+                      align: 'left',
+                      runs: [{ text: 'Giăng 3:16', color: '#fde047', sizePt: 36, bold: true }],
+                    },
+                  ],
+                },
+                {
+                  id: 'el-2',
+                  kind: 'image',
+                  x: 75,
+                  y: 10,
+                  w: 15,
+                  h: 25,
+                  mediaId: 'pptx-bg-1',
+                  crop: { l: 0.1, t: 0, r: 0.2, b: 0 },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    });
+    assert.ok(state);
+    assert.equal(state.payload.kind, 'slide');
+    if (state.payload.kind === 'slide') {
+      const layout = state.payload.slides[0].layout;
+      assert.ok(layout);
+      assert.equal(layout.widthPt, 960);
+      assert.equal(layout.elements.length, 2);
+      const shape = layout.elements[0];
+      assert.equal(shape.kind, 'shape');
+      if (shape.kind === 'shape') {
+        assert.equal(shape.fillColor, '#0B1220');
+        assert.equal(shape.fillOpacity, 1);
+        assert.equal(shape.fillGradient, undefined);
+      }
+      const img = layout.elements[1];
+      assert.equal(img.kind, 'image');
+      if (img.kind === 'image') {
+        assert.equal(img.mediaId, 'pptx-bg-1');
+      }
+    }
+  });
 });
 

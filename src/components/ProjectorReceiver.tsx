@@ -8,6 +8,7 @@ import type { ProjectorState, ScreenBounds } from '../types/projector';
 import { chunkVersesIntoSlides } from '../utils/bibleParser';
 import { IdleScreenCanvas } from './IdleScreenCanvas';
 import { QuizStageView } from './QuizStageView';
+import { SlideLayoutCanvas } from './SlideLayoutCanvas';
 import { useSlideMediaUrls } from '../utils/mediaStore';
 import {
   createProjectorTransport,
@@ -452,6 +453,11 @@ export function ProjectorReceiver() {
   );
   const scrimAlpha =
     (activeStyle?.backgroundScrim ?? DEFAULT_SCRIM_PERCENT) / 100;
+  const useExactSlideLayout = Boolean(
+    payload.kind === 'slide' &&
+      activeSlide?.layout &&
+      (activeStyle?.layoutMode ?? 'exact') === 'exact'
+  );
 
   return (
     <div
@@ -579,7 +585,7 @@ export function ProjectorReceiver() {
       {/* Main Content Stage */}
       <main
         style={
-          payload.kind === 'slide'
+          payload.kind === 'slide' && !useExactSlideLayout
             ? {
                 paddingLeft: `${paddingX}%`,
                 paddingRight: `${paddingX}%`,
@@ -597,9 +603,11 @@ export function ProjectorReceiver() {
           hideText || blackout || whiteout ? 'opacity-0' : 'opacity-100'
         } ${
           payload.kind === 'slide'
-            ? deckZoom > 1.25
-              ? 'items-start'
-              : verticalAlignClass
+            ? useExactSlideLayout
+              ? 'items-stretch p-0 bg-black'
+              : deckZoom > 1.25
+                ? 'items-start'
+                : verticalAlignClass
             : payload.kind === 'idle' || payload.kind === 'video' || payload.kind === 'quiz'
               ? 'items-stretch p-0'
               : bibleIsFull
@@ -748,7 +756,25 @@ export function ProjectorReceiver() {
           </div>
         )}
 
-        {payload.kind === 'slide' && activeSlide && (
+        {payload.kind === 'slide' && activeSlide && useExactSlideLayout && activeSlide.layout && (
+          <div
+            key={`${payload.deckId}-${payload.slideIndex}-exact`}
+            className="w-full h-full flex items-center justify-center bg-black"
+            style={
+              deckZoom !== 1
+                ? { transform: `scale(${deckZoom})`, transformOrigin: 'center center' }
+                : undefined
+            }
+          >
+            <SlideLayoutCanvas
+              layout={activeSlide.layout}
+              mediaUrls={mediaUrls}
+              interactiveRefs={false}
+            />
+          </div>
+        )}
+
+        {payload.kind === 'slide' && activeSlide && !useExactSlideLayout && (
           <div
             key={`${payload.deckId}-${payload.slideIndex}`}
             style={{

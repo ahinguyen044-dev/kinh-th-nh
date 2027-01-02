@@ -3,6 +3,13 @@ import type {
   ProjectionSettings,
   SermonSlide,
   SlideContentWidth,
+  SlideLayout,
+  SlideLayoutElement,
+  SlideLayoutParagraph,
+  SlideLayoutRun,
+  SlideLayoutShapePreset,
+  SlideTextAlign,
+  SlideVerticalAlign,
 } from '../types/bible';
 import type {
   DualScreenMode,
@@ -21,6 +28,7 @@ import {
   clampBibleRefScale,
   clampFontScale,
   sanitizeBackdropDisplayUrl,
+  sanitizeGradientCss,
   sanitizeHexColor,
 } from './slideStyles';
 
@@ -137,6 +145,277 @@ function sanitizeSettings(raw: unknown): ProjectionSettings {
   };
 }
 
+const VALID_SHAPE_PRESETS = new Set<SlideLayoutShapePreset>([
+  'rect',
+  'roundRect',
+  'ellipse',
+  'line',
+  'triangle',
+  'other',
+]);
+
+function finiteNum(val: unknown): number | undefined {
+  return typeof val === 'number' && Number.isFinite(val) ? val : undefined;
+}
+
+function clamp01(val: unknown): number | undefined {
+  const n = finiteNum(val);
+  if (n === undefined) return undefined;
+  return Math.min(1, Math.max(0, n));
+}
+
+function sanitizeAlign(val: unknown): SlideTextAlign | undefined {
+  return val === 'left' || val === 'center' || val === 'right' ? val : undefined;
+}
+
+function sanitizeVAlign(val: unknown): SlideVerticalAlign | undefined {
+  return val === 'top' || val === 'middle' || val === 'bottom' ? val : undefined;
+}
+
+function sanitizeLayoutRun(raw: unknown): SlideLayoutRun | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  if (typeof r.text !== 'string') return null;
+  return {
+    text: r.text,
+    color: typeof r.color === 'string' ? sanitizeHexColor(r.color) : undefined,
+    opacity: clamp01(r.opacity),
+    fontFamily:
+      typeof r.fontFamily === 'string' && r.fontFamily.trim()
+        ? r.fontFamily.slice(0, 80)
+        : undefined,
+    sizePt:
+      finiteNum(r.sizePt) !== undefined
+        ? Math.min(300, Math.max(4, finiteNum(r.sizePt)!))
+        : undefined,
+    bold: r.bold ? true : undefined,
+    italic: r.italic ? true : undefined,
+    underline: r.underline ? true : undefined,
+    strike: r.strike ? true : undefined,
+  };
+}
+
+function sanitizeLayoutParagraph(raw: unknown): SlideLayoutParagraph | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const p = raw as Record<string, unknown>;
+  const rawRuns = Array.isArray(p.runs) ? p.runs : [];
+  const runs = rawRuns
+    .map(sanitizeLayoutRun)
+    .filter((r): r is SlideLayoutRun => r !== null);
+  return {
+    align: sanitizeAlign(p.align),
+    lineHeight:
+      finiteNum(p.lineHeight) !== undefined
+        ? Math.min(4, Math.max(0.5, finiteNum(p.lineHeight)!))
+        : undefined,
+    spaceBeforePt:
+      finiteNum(p.spaceBeforePt) !== undefined
+        ? Math.min(200, Math.max(0, finiteNum(p.spaceBeforePt)!))
+        : undefined,
+    spaceAfterPt:
+      finiteNum(p.spaceAfterPt) !== undefined
+        ? Math.min(200, Math.max(0, finiteNum(p.spaceAfterPt)!))
+        : undefined,
+    level:
+      finiteNum(p.level) !== undefined
+        ? Math.min(8, Math.max(0, Math.floor(finiteNum(p.level)!)))
+        : undefined,
+    bulletChar:
+      typeof p.bulletChar === 'string' && p.bulletChar.length > 0
+        ? p.bulletChar.slice(0, 4)
+        : undefined,
+    runs,
+  };
+}
+
+function sanitizeSlideLayout(raw: unknown): SlideLayout | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const obj = raw as Record<string, unknown>;
+  const widthPt = finiteNum(obj.widthPt);
+  const heightPt = finiteNum(obj.heightPt);
+  if (!widthPt || !heightPt || widthPt <= 0 || heightPt <= 0) return undefined;
+
+  const elements: SlideLayoutElement[] = [];
+  const rawElements = Array.isArray(obj.elements) ? obj.elements : [];
+  for (let i = 0; i < Math.min(rawElements.length, 300); i++) {
+    const item = rawElements[i];
+    if (!item || typeof item !== 'object') continue;
+    const el = item as Record<string, unknown>;
+    const x = finiteNum(el.x);
+    const y = finiteNum(el.y);
+    const w = finiteNum(el.w);
+    const h = finiteNum(el.h);
+    if (
+      x === undefined ||
+      y === undefined ||
+      w === undefined ||
+      h === undefined ||
+      w < 0 ||
+      h < 0
+    ) {
+      continue;
+    }
+    const base = {
+      id: typeof el.id === 'string' && el.id ? el.id.slice(0, 64) : `el-${i + 1}`,
+      x: Math.min(200, Math.max(-100, x)),
+      y: Math.min(200, Math.max(-100, y)),
+      w: Math.min(250, w),
+      h: Math.min(250, h),
+      rotationDeg:
+        finiteNum(el.rotationDeg) !== undefined ? finiteNum(el.rotationDeg) : undefined,
+      flipH: el.flipH ? true : undefined,
+      flipV: el.flipV ? true : undefined,
+    };
+
+    if (el.kind === 'image' && typeof el.mediaId === 'string' && el.mediaId.trim()) {
+      const rawCrop =
+        el.crop && typeof el.crop === 'object'
+          ? (el.crop as Record<string, unknown>)
+          : undefined;
+      elements.push({
+        ...base,
+        kind: 'image',
+        mediaId: el.mediaId.trim().slice(0, 128),
+        opacity: clamp01(el.opacity),
+        crop: rawCrop
+          ? {
+              l: clamp01(rawCrop.l),
+              t: clamp01(rawCrop.t),
+              r: clamp01(rawCrop.r),
+              b: clamp01(rawCrop.b),
+            }
+          : undefined,
+      });
+    } else if (el.kind === 'shape') {
+      const rawPad =
+        el.paddingPt && typeof el.paddingPt === 'object'
+          ? (el.paddingPt as Record<string, unknown>)
+          : undefined;
+      const paragraphs = Array.isArray(el.paragraphs)
+        ? el.paragraphs
+            .map(sanitizeLayoutParagraph)
+            .filter((p): p is SlideLayoutParagraph => p !== null)
+        : undefined;
+      const preset =
+        typeof el.preset === 'string' &&
+        VALID_SHAPE_PRESETS.has(el.preset as SlideLayoutShapePreset)
+          ? (el.preset as SlideLayoutShapePreset)
+          : undefined;
+      elements.push({
+        ...base,
+        kind: 'shape',
+        preset,
+        fillColor:
+          typeof el.fillColor === 'string' ? sanitizeHexColor(el.fillColor) : undefined,
+        fillOpacity: clamp01(el.fillOpacity),
+        fillGradient:
+          typeof el.fillGradient === 'string'
+            ? sanitizeGradientCss(el.fillGradient)
+            : undefined,
+        strokeColor:
+          typeof el.strokeColor === 'string' ? sanitizeHexColor(el.strokeColor) : undefined,
+        strokeWidthPt:
+          finiteNum(el.strokeWidthPt) !== undefined
+            ? Math.min(40, Math.max(0, finiteNum(el.strokeWidthPt)!))
+            : undefined,
+        strokeOpacity: clamp01(el.strokeOpacity),
+        borderRadiusPct:
+          finiteNum(el.borderRadiusPct) !== undefined
+            ? Math.min(50, Math.max(0, finiteNum(el.borderRadiusPct)!))
+            : undefined,
+        verticalAlign: sanitizeVAlign(el.verticalAlign),
+        paddingPt: rawPad
+          ? {
+              top: Math.min(120, Math.max(0, finiteNum(rawPad.top) ?? 0)),
+              right: Math.min(120, Math.max(0, finiteNum(rawPad.right) ?? 0)),
+              bottom: Math.min(120, Math.max(0, finiteNum(rawPad.bottom) ?? 0)),
+              left: Math.min(120, Math.max(0, finiteNum(rawPad.left) ?? 0)),
+            }
+          : undefined,
+        paragraphs: paragraphs && paragraphs.length > 0 ? paragraphs : undefined,
+      });
+    } else if (el.kind === 'table' && Array.isArray(el.rows)) {
+      const colWidthsPct = Array.isArray(el.colWidthsPct)
+        ? el.colWidthsPct
+            .map(finiteNum)
+            .filter((n): n is number => n !== undefined && n >= 0)
+        : [];
+      const rows = el.rows
+        .filter((row): row is Record<string, unknown> => Boolean(row && typeof row === 'object'))
+        .slice(0, 60)
+        .map((row) => ({
+          heightPct:
+            finiteNum(row.heightPct) !== undefined
+              ? Math.min(100, Math.max(0, finiteNum(row.heightPct)!))
+              : undefined,
+          cells: (Array.isArray(row.cells) ? row.cells : [])
+            .filter((c): c is Record<string, unknown> => Boolean(c && typeof c === 'object'))
+            .slice(0, 30)
+            .map((c) => ({
+              colSpan:
+                finiteNum(c.colSpan) !== undefined && finiteNum(c.colSpan)! >= 1
+                  ? Math.floor(finiteNum(c.colSpan)!)
+                  : undefined,
+              rowSpan:
+                finiteNum(c.rowSpan) !== undefined && finiteNum(c.rowSpan)! >= 1
+                  ? Math.floor(finiteNum(c.rowSpan)!)
+                  : undefined,
+              fillColor:
+                typeof c.fillColor === 'string' ? sanitizeHexColor(c.fillColor) : undefined,
+              fillOpacity: clamp01(c.fillOpacity),
+              borderColor:
+                typeof c.borderColor === 'string'
+                  ? sanitizeHexColor(c.borderColor)
+                  : undefined,
+              verticalAlign: sanitizeVAlign(c.verticalAlign),
+              paragraphs: (Array.isArray(c.paragraphs) ? c.paragraphs : [])
+                .map(sanitizeLayoutParagraph)
+                .filter((p): p is SlideLayoutParagraph => p !== null),
+            })),
+        }));
+      if (rows.length > 0) {
+        elements.push({
+          ...base,
+          kind: 'table',
+          colWidthsPct,
+          rows,
+        });
+      }
+    }
+  }
+
+  const backgroundColor =
+    typeof obj.backgroundColor === 'string'
+      ? sanitizeHexColor(obj.backgroundColor)
+      : undefined;
+  const backgroundGradient =
+    typeof obj.backgroundGradient === 'string'
+      ? sanitizeGradientCss(obj.backgroundGradient)
+      : undefined;
+  const backgroundMediaId =
+    typeof obj.backgroundMediaId === 'string' && obj.backgroundMediaId.trim()
+      ? obj.backgroundMediaId.trim().slice(0, 128)
+      : undefined;
+
+  if (
+    elements.length === 0 &&
+    !backgroundColor &&
+    !backgroundGradient &&
+    !backgroundMediaId
+  ) {
+    return undefined;
+  }
+
+  return {
+    widthPt: Math.min(4000, Math.max(100, widthPt)),
+    heightPt: Math.min(4000, Math.max(100, heightPt)),
+    backgroundColor,
+    backgroundGradient,
+    backgroundMediaId,
+    elements,
+  };
+}
+
 function sanitizeSlide(raw: unknown, fallbackIndex: number): SermonSlide | null {
   if (!raw || typeof raw !== 'object') return null;
   const obj = raw as Record<string, unknown>;
@@ -163,6 +442,8 @@ function sanitizeSlide(raw: unknown, fallbackIndex: number): SermonSlide | null 
     style = cleanStyle;
   }
 
+  const layout = sanitizeSlideLayout(obj.layout);
+
   return {
     index:
       typeof obj.index === 'number' && Number.isFinite(obj.index) && obj.index >= 1
@@ -173,6 +454,7 @@ function sanitizeSlide(raw: unknown, fallbackIndex: number): SermonSlide | null 
     notes: typeof obj.notes === 'string' ? obj.notes : undefined,
     references,
     style,
+    layout,
   };
 }
 

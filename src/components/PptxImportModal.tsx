@@ -1,7 +1,11 @@
-import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
-import { FileUp, Upload, X } from 'lucide-react';
-import type { BibleTranslation, Sermon } from '../types/bible';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
+import { FileUp, Folder, Upload, X } from 'lucide-react';
+import type { BibleTranslation, Sermon, SermonFolder } from '../types/bible';
 import { parseBibleReference } from '../utils/bibleParser';
+import {
+  findFolderForSermonDate,
+  formatVietnameseSermonDate,
+} from '../utils/folderDateMatch';
 import {
   buildSermonFromPptx,
   parsePptxBuffer,
@@ -12,6 +16,7 @@ import { compressImageBlob, saveMediaBlob } from '../utils/mediaStore';
 interface PptxImportModalProps {
   open: boolean;
   translation: BibleTranslation;
+  folders?: SermonFolder[];
   onClose: () => void;
   onImport: (sermon: Sermon) => void;
 }
@@ -19,6 +24,7 @@ interface PptxImportModalProps {
 export function PptxImportModal({
   open,
   translation,
+  folders = [],
   onClose,
   onImport,
 }: PptxImportModalProps) {
@@ -31,6 +37,7 @@ export function PptxImportModal({
   const [previewUrls, setPreviewUrls] = useState<Record<string, string>>({});
   const [title, setTitle] = useState('');
   const [speaker, setSpeaker] = useState('');
+  const [sermonDate, setSermonDate] = useState('');
 
   useEffect(() => {
     if (!deck || deck.mediaAssets.length === 0) {
@@ -61,6 +68,7 @@ export function PptxImportModal({
     setDeck(null);
     setTitle('');
     setSpeaker('');
+    setSermonDate(formatVietnameseSermonDate(new Date()));
   }, [open]);
 
   useEffect(() => {
@@ -74,6 +82,11 @@ export function PptxImportModal({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, onClose]);
+
+  const matchedFolder = useMemo(
+    () => findFolderForSermonDate(folders, sermonDate),
+    [folders, sermonDate]
+  );
 
   if (!open) return null;
 
@@ -130,7 +143,11 @@ export function PptxImportModal({
           })
         );
       }
-      const sermon = buildSermonFromPptx(deck, title, speaker);
+      const built = buildSermonFromPptx(deck, title, speaker);
+      const sermon: Sermon = {
+        ...built,
+        date: sermonDate.trim() || built.date,
+      };
       onImport(sermon);
       onClose();
     } catch (err) {
@@ -302,6 +319,28 @@ export function PptxImportModal({
                     onChange={(e) => setSpeaker(e.target.value)}
                     className="w-full px-3.5 py-2 text-sm rounded-[10px] bg-black/[0.04] dark:bg-white/[0.07] border border-black/[0.08] dark:border-white/[0.10] text-[#1D1D1F] dark:text-[#F5F5F7] focus:border-[#007AFF] dark:focus:border-[#0A84FF] outline-none"
                   />
+                </div>
+                <div className="space-y-1.5 sm:col-span-2">
+                  <label
+                    htmlFor="pptx-deck-date"
+                    className="block text-xs font-semibold text-[#6E6E73] dark:text-[#A1A1A6]"
+                  >
+                    Ngày giảng
+                  </label>
+                  <input
+                    id="pptx-deck-date"
+                    type="text"
+                    value={sermonDate}
+                    onChange={(e) => setSermonDate(e.target.value)}
+                    placeholder="Chúa Nhật, 27/12/2026"
+                    className="w-full px-3.5 py-2 text-sm rounded-[10px] bg-black/[0.04] dark:bg-white/[0.07] border border-black/[0.08] dark:border-white/[0.10] text-[#1D1D1F] dark:text-[#F5F5F7] focus:border-[#007AFF] dark:focus:border-[#0A84FF] outline-none"
+                  />
+                  {matchedFolder && (
+                    <p className="flex items-center gap-1.5 text-[11px] font-medium text-[#007AFF] dark:text-[#64B5FF]">
+                      <Folder className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>Tự động thêm vào thư mục: “{matchedFolder.name}”</span>
+                    </p>
+                  )}
                 </div>
               </div>
 

@@ -1,8 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { ScanText, X } from 'lucide-react';
+import { Folder, ScanText, X } from 'lucide-react';
 import { useVietnameseSpeech } from '../hooks/useVietnameseSpeech';
-import type { Sermon } from '../types/bible';
+import type { Sermon, SermonFolder } from '../types/bible';
 import { extractUniqueReferencesFromSermon } from '../utils/bibleParser';
+import {
+  findFolderForSermonDate,
+  formatVietnameseSermonDate,
+} from '../utils/folderDateMatch';
 import { suggestSermonTitleFromText } from '../utils/handwritingOcr';
 import { normalizeVoiceDictationText } from '../utils/voiceBible';
 import { HandwritingScanModal } from './HandwritingScanModal';
@@ -11,6 +15,7 @@ import { VoiceMicButton } from './VoiceMicButton';
 interface SermonEditorModalProps {
   open: boolean;
   initialSermon?: Sermon | null;
+  folders?: SermonFolder[];
   onClose: () => void;
   onSave: (data: {
     id?: string;
@@ -26,6 +31,7 @@ interface SermonEditorModalProps {
 export function SermonEditorModal({
   open,
   initialSermon,
+  folders = [],
   onClose,
   onSave,
 }: SermonEditorModalProps) {
@@ -73,14 +79,7 @@ export function SermonEditorModal({
     } else {
       setTitle('');
       setSpeaker('');
-      setDate(
-        new Intl.DateTimeFormat('vi-VN', {
-          weekday: 'long',
-          day: '2-digit',
-          month: '2-digit',
-          year: 'numeric',
-        }).format(new Date())
-      );
+      setDate(formatVietnameseSermonDate(new Date()));
       setMainReference('');
       setSummary('');
       setContent('');
@@ -102,6 +101,11 @@ export function SermonEditorModal({
   const detectedRefs = useMemo(() => {
     return extractUniqueReferencesFromSermon(`${mainReference}\n${content}`);
   }, [mainReference, content]);
+
+  const matchedFolder = useMemo(() => {
+    if (initialSermon) return undefined;
+    return findFolderForSermonDate(folders, date);
+  }, [initialSermon, folders, date]);
 
   if (!open) return null;
 
@@ -238,6 +242,12 @@ export function SermonEditorModal({
                 placeholder="Chúa Nhật, 27/12/2026"
                 className="w-full px-3.5 py-2.5 text-sm rounded-[10px] bg-black/[0.04] dark:bg-white/[0.07] border border-black/[0.08] dark:border-white/[0.10] text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#86868B] dark:placeholder:text-[#8E8E93] focus:border-[#007AFF] dark:focus:border-[#0A84FF] outline-none"
               />
+              {matchedFolder && (
+                <p className="mt-1.5 flex items-center gap-1.5 text-[11px] font-medium text-[#007AFF] dark:text-[#64B5FF]">
+                  <Folder className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Tự động thêm vào thư mục: “{matchedFolder.name}”</span>
+                </p>
+              )}
             </div>
             <div>
               <label

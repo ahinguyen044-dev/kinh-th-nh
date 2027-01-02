@@ -58,6 +58,10 @@ import { getBackdropById } from './data/backdrops';
 import { exportHymnToPptx, exportSermonToPptx } from './utils/pptxExporter';
 import { resolveEffectiveBrandTitle } from './utils/idleScreen';
 import { richTextToPlainText } from './utils/richText';
+import {
+  findFolderForSermonDate,
+  formatVietnameseSermonDate,
+} from './utils/folderDateMatch';
 import { clampFontScale } from './utils/slideStyles';
 import {
   getWorkspaceThemeMeta,
@@ -446,35 +450,52 @@ export default function App() {
         );
         showToast('Đã lưu thay đổi bài giảng.');
       } else {
-        const newId = `sermon-${Date.now()}`;
+        const now = Date.now();
+        const newId = `sermon-${now}`;
+        const matchedFolder = findFolderForSermonDate(folders, data.date, now);
         const created: Sermon = {
           id: newId,
+          folderId: matchedFolder?.id,
           title: data.title,
           speaker: data.speaker,
           date: data.date,
           mainReference: data.mainReference,
           summary: data.summary,
           content: data.content,
-          updatedAt: Date.now(),
+          updatedAt: now,
         };
         setSermons((prev) => [created, ...prev]);
         setActiveSermonId(newId);
         setActiveTab('sermons');
-        showToast('Đã tạo bài giảng mới.');
+        showToast(
+          matchedFolder
+            ? `Đã tạo bài giảng mới và thêm vào thư mục "${matchedFolder.name}".`
+            : 'Đã tạo bài giảng mới.'
+        );
       }
     },
-    [showToast]
+    [folders, showToast]
   );
 
   const handleImportPptx = useCallback(
     (imported: Sermon) => {
-      setSermons((prev) => [imported, ...prev]);
-      setActiveSermonId(imported.id);
+      const matchedFolder = imported.folderId
+        ? undefined
+        : findFolderForSermonDate(folders, imported.date, Date.now());
+      const finalSermon: Sermon = matchedFolder
+        ? { ...imported, folderId: matchedFolder.id }
+        : imported;
+      setSermons((prev) => [finalSermon, ...prev]);
+      setActiveSermonId(finalSermon.id);
       setActiveTab('sermons');
-      const count = imported.slides?.length ?? 0;
-      showToast(`Đã nhập ${count} trang chiếu từ ${imported.sourceFileName ?? 'PowerPoint'}.`);
+      const count = finalSermon.slides?.length ?? 0;
+      showToast(
+        matchedFolder
+          ? `Đã nhập ${count} trang chiếu từ ${finalSermon.sourceFileName ?? 'PowerPoint'} vào thư mục "${matchedFolder.name}".`
+          : `Đã nhập ${count} trang chiếu từ ${finalSermon.sourceFileName ?? 'PowerPoint'}.`
+      );
     },
-    [showToast]
+    [folders, showToast]
   );
 
   const handlePresentDeck = useCallback(
@@ -982,12 +1003,16 @@ export default function App() {
   const handleCreateSermonDraft = useCallback(
     (folderId?: string): Sermon => {
       const now = Date.now();
+      const dateStr = new Date(now).toISOString().slice(0, 10);
+      const matchedFolder = folderId
+        ? undefined
+        : findFolderForSermonDate(folders, dateStr, now);
       const created: Sermon = {
         id: `sermon-${now}-${Math.random().toString(36).slice(2, 6)}`,
-        folderId,
+        folderId: folderId ?? matchedFolder?.id,
         title: 'Bài giảng mới',
         speaker: '',
-        date: new Date().toISOString().slice(0, 10),
+        date: dateStr,
         mainReference: '',
         summary: '',
         content: '',
@@ -995,9 +1020,12 @@ export default function App() {
       };
       setSermons((prev) => [created, ...prev]);
       setActiveSermonId(created.id);
+      if (matchedFolder) {
+        showToast(`Đã tạo bài giảng mới trong thư mục "${matchedFolder.name}".`);
+      }
       return created;
     },
-    []
+    [folders, showToast]
   );
 
   const handleUpdateSermonFields = useCallback((id: string, patch: Partial<Sermon>) => {
@@ -1084,22 +1112,36 @@ export default function App() {
 
   const handleImportFallbackBundle = useCallback(
     (importedFolders: SermonFolder[], importedSermons: Sermon[]) => {
+      const mergedFolders = (() => {
+        const seen = new Set(folders.map((f) => f.id));
+        return [...folders, ...importedFolders.filter((f) => !seen.has(f.id))];
+      })();
       if (importedFolders.length > 0) {
-        setFolders((prev) => {
-          const seen = new Set(prev.map((f) => f.id));
-          return [...prev, ...importedFolders.filter((f) => !seen.has(f.id))];
-        });
+        setFolders(mergedFolders);
       }
-      if (importedSermons.length > 0) {
+      const validFolderIds = new Set(mergedFolders.map((f) => f.id));
+      let autoAssignedCount = 0;
+      const resolvedSermons = importedSermons.map((s) => {
+        if (s.folderId && validFolderIds.has(s.folderId)) return s;
+        const matched = findFolderForSermonDate(mergedFolders, s.date);
+        if (!matched) return s;
+        autoAssignedCount += 1;
+        return { ...s, folderId: matched.id };
+      });
+      if (resolvedSermons.length > 0) {
         setSermons((prev) => {
           const seen = new Set(prev.map((s) => s.id));
-          return [...importedSermons.filter((s) => !seen.has(s.id)), ...prev];
+          return [...resolvedSermons.filter((s) => !seen.has(s.id)), ...prev];
         });
-        setActiveSermonId(importedSermons[0].id);
+        setActiveSermonId(resolvedSermons[0].id);
       }
-      showToast(`Đã nhập ${importedSermons.length} bài viết từ tệp.`);
+      showToast(
+        autoAssignedCount > 0
+          ? `Đã nhập ${resolvedSermons.length} bài viết (${autoAssignedCount} bài tự vào thư mục theo ngày).`
+          : `Đã nhập ${resolvedSermons.length} bài viết từ tệp.`
+      );
     },
-    [showToast]
+    [folders, showToast]
   );
 
   const handleImportVideoFiles = useCallback(
@@ -1631,6 +1673,7 @@ export default function App() {
       <SermonEditorModal
         open={editorOpen}
         initialSermon={editingSermon}
+        folders={folders}
         onClose={() => setEditorOpen(false)}
         onSave={handleSaveSermon}
       />
@@ -1651,6 +1694,7 @@ export default function App() {
       <PptxImportModal
         open={pptxImportOpen}
         translation={translation}
+        folders={folders}
         onClose={() => setPptxImportOpen(false)}
         onImport={handleImportPptx}
       />
@@ -1660,12 +1704,7 @@ export default function App() {
         mode="standalone"
         onClose={() => setHandwritingScanOpen(false)}
         onCreateSermon={({ title, mainReference, content }) => {
-          const todayLabel = new Intl.DateTimeFormat('vi-VN', {
-            weekday: 'long',
-            day: '2-digit',
-            month: '2-digit',
-            year: 'numeric',
-          }).format(new Date());
+          const todayLabel = formatVietnameseSermonDate(new Date());
           handleSaveSermon({
             title,
             speaker: 'Mục sư Hội Thánh',

@@ -84,6 +84,105 @@ export interface SlideStyle {
   backgroundFit?: SlideBackgroundFit;
   backgroundScrim?: number; // 0 - 85 (%)
   backgroundOverlayColor?: string;
+  layoutMode?: 'exact' | 'flow'; // 'exact' renders faithful PPTX coordinates when slide.layout exists
+}
+
+export interface SlideLayoutRun {
+  text: string;
+  color?: string;
+  opacity?: number; // 0 - 1
+  fontFamily?: string;
+  sizePt?: number;
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  strike?: boolean;
+}
+
+export interface SlideLayoutParagraph {
+  align?: SlideTextAlign;
+  lineHeight?: number;
+  spaceBeforePt?: number;
+  spaceAfterPt?: number;
+  level?: number;
+  bulletChar?: string;
+  runs: SlideLayoutRun[];
+}
+
+export interface SlideLayoutBoxBase {
+  id: string;
+  x: number; // % of slide width
+  y: number; // % of slide height
+  w: number; // % of slide width
+  h: number; // % of slide height
+  rotationDeg?: number;
+  flipH?: boolean;
+  flipV?: boolean;
+}
+
+export type SlideLayoutShapePreset =
+  | 'rect'
+  | 'roundRect'
+  | 'ellipse'
+  | 'line'
+  | 'triangle'
+  | 'other';
+
+export interface SlideLayoutShapeElement extends SlideLayoutBoxBase {
+  kind: 'shape';
+  preset?: SlideLayoutShapePreset;
+  fillColor?: string;
+  fillOpacity?: number;
+  fillGradient?: string;
+  strokeColor?: string;
+  strokeWidthPt?: number;
+  strokeOpacity?: number;
+  borderRadiusPct?: number;
+  verticalAlign?: SlideVerticalAlign;
+  paddingPt?: { top: number; right: number; bottom: number; left: number };
+  paragraphs?: SlideLayoutParagraph[];
+}
+
+export interface SlideLayoutImageElement extends SlideLayoutBoxBase {
+  kind: 'image';
+  mediaId: string;
+  opacity?: number;
+  crop?: { l?: number; t?: number; r?: number; b?: number }; // 0 - 1 fraction
+}
+
+export interface SlideLayoutTableCell {
+  colSpan?: number;
+  rowSpan?: number;
+  fillColor?: string;
+  fillOpacity?: number;
+  borderColor?: string;
+  verticalAlign?: SlideVerticalAlign;
+  paragraphs: SlideLayoutParagraph[];
+}
+
+export interface SlideLayoutTableRow {
+  heightPct?: number;
+  cells: SlideLayoutTableCell[];
+}
+
+export interface SlideLayoutTableElement extends SlideLayoutBoxBase {
+  kind: 'table';
+  colWidthsPct: number[];
+  rows: SlideLayoutTableRow[];
+}
+
+export type SlideLayoutElement =
+  | SlideLayoutShapeElement
+  | SlideLayoutImageElement
+  | SlideLayoutTableElement;
+
+export interface SlideLayout {
+  widthPt: number;
+  heightPt: number;
+  backgroundColor?: string;
+  backgroundGradient?: string;
+  backgroundMediaId?: string;
+  elements: SlideLayoutElement[];
 }
 
 export interface SermonSlide {
@@ -93,6 +192,7 @@ export interface SermonSlide {
   notes?: string;
   references: string[]; // Canonical Vietnamese labels detected in this slide (and notes)
   style?: SlideStyle;
+  layout?: SlideLayout;
 }
 
 export interface SermonFolder {

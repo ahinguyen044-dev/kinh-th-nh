@@ -4,6 +4,7 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  LayoutTemplate,
   Maximize2,
   Minimize2,
   Moon,
@@ -26,6 +27,7 @@ import type {
 } from '../types/bible';
 import { parseBibleReference, splitTextIntoSegments } from '../utils/bibleParser';
 import { useSlideMediaUrls } from '../utils/mediaStore';
+import { SlideLayoutCanvas } from './SlideLayoutCanvas';
 import {
   DEFAULT_SCRIM_PERCENT,
   isLightHexColor,
@@ -462,6 +464,14 @@ export function DeckPresenter({
 
   if (!activeSlide) return null;
 
+  const hasExactLayout = Boolean(activeSlide.layout);
+  const useExactLayout = Boolean(
+    activeSlide.layout &&
+      (activeStyle?.layoutMode ?? 'exact') === 'exact' &&
+      !isEditingText &&
+      !showStyleEditor
+  );
+
   return (
     <div
       ref={containerRef}
@@ -471,15 +481,34 @@ export function DeckPresenter({
       onMouseMove={scheduleHide}
       data-testid="deck-presenter"
       style={{
-        backgroundColor: safeBgColor,
-        backgroundImage: !slideBgUrl ? safeGradient : undefined,
+        backgroundColor: useExactLayout ? '#000000' : safeBgColor,
+        backgroundImage: !useExactLayout && !slideBgUrl ? safeGradient : undefined,
       }}
       className={`fixed inset-0 z-50 flex flex-col justify-between overflow-hidden ${
-        !hasCustomBackground ? backdrop.bgClass : ''
+        !useExactLayout && !hasCustomBackground ? backdrop.bgClass : ''
       }`}
     >
-      {/* Real imported PowerPoint background image */}
-      {slideBgUrl && (
+      {/* Exact PowerPoint-faithful layout canvas */}
+      {useExactLayout && activeSlide.layout && (
+        <div
+          className="absolute inset-0 z-0"
+          style={
+            deckZoom !== 1
+              ? { transform: `scale(${deckZoom})`, transformOrigin: 'center center' }
+              : undefined
+          }
+        >
+          <SlideLayoutCanvas
+            layout={activeSlide.layout}
+            mediaUrls={mediaUrls}
+            formatRefDisplay={formatRefDisplay}
+            onProjectReference={(parsed) => onProjectReference(parsed, contextRefs)}
+          />
+        </div>
+      )}
+
+      {/* Real imported PowerPoint background image (flow/edit mode) */}
+      {!useExactLayout && slideBgUrl && (
         <>
           <img
             src={slideBgUrl}
@@ -502,7 +531,7 @@ export function DeckPresenter({
       )}
 
       {/* Fallback global backdrop image when slide has no custom background */}
-      {!hasCustomBackground && backdrop.imageUrl && (
+      {!useExactLayout && !hasCustomBackground && backdrop.imageUrl && (
         <>
           <img
             src={backdrop.imageUrl}
@@ -590,7 +619,10 @@ export function DeckPresenter({
         </div>
       )}
 
-      {/* Main Full-Screen Slide Canvas */}
+      {/* Main Full-Screen Slide Canvas (flow / edit mode only) */}
+      {useExactLayout ? (
+        <div className="flex-1 pointer-events-none" aria-hidden="true" />
+      ) : (
       <main
         style={{
           paddingLeft: `${paddingX}%`,
@@ -811,6 +843,7 @@ export function DeckPresenter({
           )}
         </div>
       </main>
+      )}
 
       {/* Live PowerPoint Editor Ribbon Overlay */}
       {showStyleEditor && (
@@ -929,6 +962,33 @@ export function DeckPresenter({
             )}
             <span className="hidden sm:inline">{isEditingText ? 'Xong' : 'Sửa chữ'}</span>
           </button>
+
+          {hasExactLayout && (
+            <button
+              type="button"
+              onClick={() => {
+                setIsEditingText(false);
+                setShowStyleEditor(false);
+                onUpdateSlideStyle(activeSlide.index, {
+                  layoutMode: (activeStyle?.layoutMode ?? 'exact') === 'exact' ? 'flow' : 'exact',
+                });
+                setControlsVisible(true);
+              }}
+              aria-label="Chuyển đổi bố cục gốc PowerPoint và chế độ chữ"
+              aria-pressed={(activeStyle?.layoutMode ?? 'exact') === 'exact'}
+              title="Bật/tắt chế độ hiển thị y chang bố cục PowerPoint gốc"
+              className={`inline-flex items-center gap-1.5 px-2.5 py-2 text-xs font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                (activeStyle?.layoutMode ?? 'exact') === 'exact'
+                  ? 'bg-emerald-600 text-white'
+                  : 'hover:bg-white/12'
+              }`}
+            >
+              <LayoutTemplate className="w-4 h-4" aria-hidden="true" />
+              <span className="hidden sm:inline">
+                {(activeStyle?.layoutMode ?? 'exact') === 'exact' ? 'Bố cục gốc' : 'Chế độ chữ'}
+              </span>
+            </button>
+          )}
 
           <button
             type="button"

@@ -257,6 +257,16 @@ export function collectSlideMediaIds(slides?: SermonSlide[]): string[] {
     if (slide.style?.backgroundMediaId) {
       ids.add(slide.style.backgroundMediaId);
     }
+    if (slide.layout?.backgroundMediaId) {
+      ids.add(slide.layout.backgroundMediaId);
+    }
+    if (slide.layout?.elements) {
+      for (const el of slide.layout.elements) {
+        if (el.kind === 'image' && el.mediaId) {
+          ids.add(el.mediaId);
+        }
+      }
+    }
   }
   return Array.from(ids);
 }
